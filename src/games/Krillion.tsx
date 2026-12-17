@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { capturePointer } from "./shared/pointer";
 import type { GameProps } from "./types";
 import {
   BALL,
@@ -333,7 +334,7 @@ export default function Krillion({ game: meta, setScore }: GameProps) {
           style={{ imageRendering: "pixelated", aspectRatio: `${COLS} / ${ROWS}` }}
           onPointerDown={(event) => {
             const box = event.currentTarget.getBoundingClientRect();
-            event.currentTarget.setPointerCapture(event.pointerId);
+            capturePointer(event);
             hold(event.clientX < box.left + box.width / 2 ? "left" : "right", true);
           }}
           onPointerUp={() => {
@@ -385,7 +386,7 @@ export default function Krillion({ game: meta, setScore }: GameProps) {
             className="pixel-btn h-16 touch-none text-xl select-none"
             style={{ ["--btn" as string]: "var(--neon-cyan)" }}
             onPointerDown={(event) => {
-              event.currentTarget.setPointerCapture(event.pointerId);
+              capturePointer(event);
               hold(side, true);
             }}
             onPointerUp={() => hold(side, false)}
