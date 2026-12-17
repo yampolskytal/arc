@@ -163,7 +163,7 @@ export const GAMES: readonly GameMeta[] = [
   {
     id: "turbo-lane",
     title: "Turbo Lane",
-    tagline: "Weave through traffic at full throttle. Race a friend side by side.",
+    tagline: "Weave through traffic at full throttle. Race a friend, one at each end of the phone.",
     category: "racing",
     color: "green",
     players: 2,
