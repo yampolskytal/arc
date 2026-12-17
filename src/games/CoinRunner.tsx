@@ -224,7 +224,11 @@ export default function CoinRunner({ game: meta, setScore }: GameProps) {
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
       const key = event.key.toLowerCase();
       if (key !== " " && key !== "arrowup" && key !== "w") return;
-      if (key === " " && target?.tagName === "BUTTON") return;
+      if (key === " " && target?.tagName === "BUTTON") {
+        // Space belongs to the game while playing, not to the last button tapped.
+        if (stateRef.current?.phase === "over") return;
+        target.blur();
+      }
       event.preventDefault();
       if (event.type === "keyup") {
         held.current = false;

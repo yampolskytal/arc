@@ -313,7 +313,11 @@ export default function DonkeyKong({ game: meta, setScore }: GameProps) {
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
       const down = event.type === "keydown";
       if (event.key === " ") {
-        if (target?.tagName === "BUTTON") return;
+        if (target?.tagName === "BUTTON") {
+          // Space belongs to the game while playing, not to the last button tapped.
+          if (stateRef.current?.phase === "over") return;
+          target.blur();
+        }
         event.preventDefault();
         if (down && !event.repeat) {
           jump.current = true;
