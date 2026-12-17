@@ -100,7 +100,7 @@ export const GAMES: readonly GameMeta[] = [
   },
   {
     id: "pac-man",
-    title: "Pac Man",
+    title: "Pac-Man",
     tagline: "Gobble every dot and dodge the ghosts.",
     category: "action",
     color: "red",
