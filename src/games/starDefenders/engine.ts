@@ -108,7 +108,8 @@ function startWave(state: State, wave: number): void {
   state.ufoTimer = 14;
 }
 
-export function createState(): State {
+/** `wave` lets the player start on a later, harder wave. */
+export function createState(wave = 1): State {
   const state: State = {
     phase: "playing",
     wave: 1,
@@ -129,7 +130,7 @@ export function createState(): State {
     ufoTimer: 0,
     blasts: [],
   };
-  startWave(state, 1);
+  startWave(state, wave);
   return state;
 }
 

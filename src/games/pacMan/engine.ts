@@ -138,11 +138,12 @@ function resetActors(state: State): void {
   state.modeTimer = 6;
 }
 
-export function createState(): State {
+/** `level` lets the player start on a later, harder level. */
+export function createState(level = 1): State {
   const state: State = {
     phase: "playing",
     pause: 0,
-    level: 1,
+    level,
     lives: START_LIVES,
     score: 0,
     cells: [],

@@ -6,7 +6,6 @@ type GameComponent = LazyExoticComponent<ComponentType<GameProps>>;
 /** Game id -> its component, loaded only when that game is opened. */
 export const GAME_COMPONENTS: Record<string, GameComponent> = {
   "word-guess": lazy(() => import("./WordGuess")),
-  krillion: lazy(() => import("./Krillion")),
   "star-defenders": lazy(() => import("./StarDefenders")),
   paddle: lazy(() => import("./Paddle")),
   "pac-man": lazy(() => import("./PacMan")),

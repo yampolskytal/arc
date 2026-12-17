@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { LevelPicker } from "./shared/LevelPicker";
 import { capturePointer } from "./shared/pointer";
 import type { GameProps } from "./types";
 import {
@@ -20,6 +21,8 @@ type Phase = "ready" | "playing" | "pause" | "over";
 
 const TILE = 8;
 const SWIPE = 14;
+/** Highest level the player can jump straight to. */
+const MAX_START_LEVEL = 8;
 
 const PAC_OPEN = ["..xxx..", ".xxxxx.", "xxxx...", "xxx....", "xxxx...", ".xxxxx.", "..xxx.."];
 const PAC_SHUT = ["..xxx..", ".xxxxx.", "xxxxxxx", "xxxxxxx", "xxxxxxx", ".xxxxx.", "..xxx.."];
@@ -184,6 +187,7 @@ export default function PacMan({ game: meta, setScore }: GameProps) {
   const stateRef = useRef<State | null>(null);
   if (stateRef.current === null) stateRef.current = createState();
   const started = useRef(false);
+  const startLevel = useRef(1);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const [hud, setHud] = useState<Hud>({ level: 1, lives: 3, phase: "ready" });
 
@@ -193,9 +197,10 @@ export default function PacMan({ game: meta, setScore }: GameProps) {
     started.current = true;
   };
 
-  const playAgain = () => {
-    stateRef.current = createState();
-    started.current = true;
+  const startAt = (level: number, play: boolean) => {
+    startLevel.current = level;
+    stateRef.current = createState(level);
+    started.current = play;
     setScore(0);
   };
 
@@ -267,7 +272,12 @@ export default function PacMan({ game: meta, setScore }: GameProps) {
       style={{ borderColor: `var(--neon-${meta.color})` }}
     >
       <div className="flex w-full max-w-sm items-center justify-between gap-2 font-term text-xl leading-none">
-        <span data-testid="pacman-level">LEVEL {hud.level}</span>
+        <LevelPicker
+          level={hud.level}
+          max={MAX_START_LEVEL}
+          onPick={(level) => startAt(level, false)}
+          testId="pacman-level"
+        />
         <span className="text-neon-yellow" aria-label={`${hud.lives} lives`} data-testid="pacman-lives">
           {"●".repeat(Math.max(0, hud.lives)) || "-"}
         </span>
@@ -311,7 +321,7 @@ export default function PacMan({ game: meta, setScore }: GameProps) {
                 </p>
                 <button
                   type="button"
-                  onClick={playAgain}
+                  onClick={() => startAt(startLevel.current, true)}
                   className="pixel-btn"
                   style={{ ["--btn" as string]: "var(--neon-green)" }}
                 >
@@ -342,7 +352,8 @@ export default function PacMan({ game: meta, setScore }: GameProps) {
 
       <p className="max-w-sm text-center text-xs text-muted-foreground">
         Eat every dot. A big pellet scares the ghosts so you can eat them for 200, 400, 800 and
-        1600. Swipe on the maze, use the arrow pad, or the arrow keys / WASD.
+        1600. Swipe on the maze, use the arrow pad, or the arrow keys / WASD. Use − and + to jump to
+        a harder level.
       </p>
     </div>
   );

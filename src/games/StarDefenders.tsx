@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { LevelPicker } from "./shared/LevelPicker";
 import { capturePointer } from "./shared/pointer";
 import type { GameProps } from "./types";
 import {
@@ -6,6 +7,7 @@ import {
   H,
   PITCH_X,
   PITCH_Y,
+  PLAYER_W,
   PLAYER_Y,
   SHIELD_CELL,
   SHIELD_COLS,
@@ -18,6 +20,9 @@ import {
 } from "./starDefenders/engine";
 
 type Phase = "ready" | "playing" | "over";
+
+/** Highest wave the player can jump straight to. */
+const MAX_START_WAVE = 10;
 
 const SQUID = [
   ["...xx...", "..xxxx..", ".xxxxxx.", "xx.xx.xx", "xxxxxxxx", "..x..x..", ".x.xx.x.", "x.x..x.x"],
@@ -212,18 +217,30 @@ export default function StarDefenders({ game: meta, setScore }: GameProps) {
   const stateRef = useRef<State | null>(null);
   if (stateRef.current === null) stateRef.current = createState();
   const started = useRef(false);
-  const keys = useRef({ left: false, right: false, fire: false });
+  const startWave = useRef(1);
+  const dragging = useRef(false);
+  const keys = useRef({ left: false, right: false });
   const [hud, setHud] = useState<Hud>({ wave: 1, lives: 3, phase: "ready" });
 
-  const hold = (key: "left" | "right" | "fire", down: boolean) => {
+  const hold = (key: "left" | "right", down: boolean) => {
     keys.current[key] = down;
     if (down) started.current = true;
   };
 
-  const playAgain = () => {
-    stateRef.current = createState();
-    started.current = true;
+  const startAt = (wave: number, play: boolean) => {
+    startWave.current = wave;
+    stateRef.current = createState(wave);
+    started.current = play;
     setScore(0);
+  };
+
+  /** The ship follows a finger dragged across the playfield. */
+  const drag = (event: PointerEvent<HTMLCanvasElement>) => {
+    const state = stateRef.current;
+    if (!state) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = ((event.clientX - box.left) / box.width) * W - PLAYER_W / 2;
+    state.player.x = Math.max(2, Math.min(W - PLAYER_W - 2, x));
   };
 
   useEffect(() => {
@@ -246,7 +263,8 @@ export default function StarDefenders({ game: meta, setScore }: GameProps) {
 
       if (started.current && state.phase === "playing") {
         const k = keys.current;
-        step(state, dt, { move: (k.right ? 1 : 0) - (k.left ? 1 : 0), fire: k.fire }, Math.random);
+        // The ship never stops firing.
+        step(state, dt, { move: (k.right ? 1 : 0) - (k.left ? 1 : 0), fire: true }, Math.random);
       }
       if (state.score !== sentScore) {
         sentScore = state.score;
@@ -272,9 +290,6 @@ export default function StarDefenders({ game: meta, setScore }: GameProps) {
         keys.current.left = down;
       } else if (key === "arrowright" || key === "d") {
         keys.current.right = down;
-      } else if (key === " " || key === "arrowup" || key === "w") {
-        if (key === " " && target?.tagName === "BUTTON") return;
-        keys.current.fire = down;
       } else {
         return;
       }
@@ -282,7 +297,7 @@ export default function StarDefenders({ game: meta, setScore }: GameProps) {
       if (down) started.current = true;
     };
     const release = () => {
-      keys.current = { left: false, right: false, fire: false };
+      keys.current = { left: false, right: false };
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKey);
@@ -295,12 +310,12 @@ export default function StarDefenders({ game: meta, setScore }: GameProps) {
     };
   }, [setScore]);
 
-  const pad = (key: "left" | "right" | "fire", label: string, text: string, tone: string) => (
+  const pad = (key: "left" | "right", label: string, text: string) => (
     <button
       type="button"
       aria-label={label}
-      className="pixel-btn h-16 touch-none select-none"
-      style={{ ["--btn" as string]: tone }}
+      className="pixel-btn h-14 touch-none select-none"
+      style={{ ["--btn" as string]: "var(--neon-cyan)" }}
       onPointerDown={(event) => {
         capturePointer(event);
         hold(key, true);
@@ -309,7 +324,7 @@ export default function StarDefenders({ game: meta, setScore }: GameProps) {
       onPointerCancel={() => hold(key, false)}
       onContextMenu={(event) => event.preventDefault()}
     >
-      {key === "fire" ? text : <span className="font-sans text-xl font-bold">{text}</span>}
+      <span className="font-sans text-xl font-bold">{text}</span>
     </button>
   );
 
@@ -319,7 +334,13 @@ export default function StarDefenders({ game: meta, setScore }: GameProps) {
       style={{ borderColor: `var(--neon-${meta.color})` }}
     >
       <div className="flex w-full max-w-sm items-center justify-between gap-2 font-term text-xl leading-none">
-        <span data-testid="defenders-wave">WAVE {hud.wave}</span>
+        <LevelPicker
+          label="WAVE"
+          level={hud.wave}
+          max={MAX_START_WAVE}
+          onPick={(wave) => startAt(wave, false)}
+          testId="defenders-wave"
+        />
         <span className="text-neon-red" aria-label={`${hud.lives} lives`} data-testid="defenders-lives">
           {"♥".repeat(Math.max(0, hud.lives)) || "-"}
         </span>
@@ -333,8 +354,20 @@ export default function StarDefenders({ game: meta, setScore }: GameProps) {
           aria-label="Star Defenders playfield"
           className="block h-auto w-full touch-none border-[3px] border-border select-none"
           style={{ imageRendering: "pixelated", aspectRatio: `${W} / ${H}` }}
-          onPointerDown={() => {
+          onPointerDown={(event) => {
+            capturePointer(event);
+            dragging.current = true;
             started.current = true;
+            drag(event);
+          }}
+          onPointerMove={(event) => {
+            if (dragging.current) drag(event);
+          }}
+          onPointerUp={() => {
+            dragging.current = false;
+          }}
+          onPointerCancel={() => {
+            dragging.current = false;
           }}
         />
         {hud.phase !== "playing" && (
@@ -346,7 +379,7 @@ export default function StarDefenders({ game: meta, setScore }: GameProps) {
           >
             {hud.phase === "ready" ? (
               <p className="bg-ink/85 px-2 font-term text-lg leading-tight text-neon-yellow sm:text-xl">
-                Tap or press a button to start
+                Slide your finger to start
               </p>
             ) : (
               <>
@@ -355,7 +388,7 @@ export default function StarDefenders({ game: meta, setScore }: GameProps) {
                 </p>
                 <button
                   type="button"
-                  onClick={playAgain}
+                  onClick={() => startAt(startWave.current, true)}
                   className="pixel-btn"
                   style={{ ["--btn" as string]: "var(--neon-green)" }}
                 >
@@ -367,15 +400,15 @@ export default function StarDefenders({ game: meta, setScore }: GameProps) {
         )}
       </div>
 
-      <div className="grid w-full max-w-sm grid-cols-[1fr_1fr_1.5fr] gap-3">
-        {pad("left", "Move left", "◀", "var(--neon-cyan)")}
-        {pad("right", "Move right", "▶", "var(--neon-cyan)")}
-        {pad("fire", "Fire", "FIRE", "var(--neon-pink)")}
+      <div className="grid w-full max-w-sm grid-cols-2 gap-3">
+        {pad("left", "Move left", "◀")}
+        {pad("right", "Move right", "▶")}
       </div>
 
       <p className="max-w-sm text-center text-xs text-muted-foreground">
-        Shoot the invaders before they land. Top rows score more, the red saucer is worth 100, and
-        shields wear down. Keys: arrows or A/D to move, space to fire.
+        Your ship fires by itself: slide a finger on the playfield, or use ◀ ▶ or the arrow keys,
+        to aim. Top rows score more and the red saucer is worth 100. Use − and + to jump to a
+        harder wave.
       </p>
     </div>
   );

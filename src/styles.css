@@ -202,6 +202,10 @@
     background: color-mix(in oklab, var(--btn, var(--primary)) 22%, var(--card));
     box-shadow: var(--shadow-pixel), 0 0 14px color-mix(in oklab, var(--btn, var(--primary)) 70%, transparent);
   }
+  .pixel-btn:disabled {
+    opacity: 0.35;
+    pointer-events: none;
+  }
   .pixel-btn:active {
     transform: translate(3px, 3px);
     box-shadow: 1px 1px 0 0 var(--ink);
