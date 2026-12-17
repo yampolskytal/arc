@@ -1,23 +1,121 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { PixelIcon } from "@/games/shared/PixelIcon";
+import { useAllHighScores } from "@/games/highScore";
+import { CATEGORIES, GAMES, isCategory } from "@/games/registry";
+import type { Category } from "@/games/types";
+
+const GAME_IDS = GAMES.map((g) => g.id);
 
 // The home route ships no og:image, so serve-time hosting can inject the
 // project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
+  validateSearch: (search: Record<string, unknown>): { cat?: Category } => {
+    const cat = search["cat"];
+    return isCategory(cat) ? { cat } : {};
+  },
+  head: () => ({
+    meta: [
+      { title: "Pavel's Arcade — Retro pixel games in your browser" },
+      {
+        name: "description",
+        content:
+          "A retro pixel-art arcade: word puzzles, invaders, paddle duels, racing, chess and more. Pick a tile and play.",
+      },
+      { property: "og:title", content: "Pavel's Arcade — Retro pixel games in your browser" },
+      {
+        property: "og:description",
+        content: "Pick a tile and play: puzzles, action and racing games with saved high scores.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
+const FILTER_TONES: Record<"all" | Category, string> = {
+  all: "var(--neon-cyan)",
+  action: "var(--neon-red)",
+  puzzle: "var(--neon-green)",
+  racing: "var(--neon-yellow)",
+};
+
 function Index() {
+  const { cat } = Route.useSearch();
+  const highScores = useAllHighScores(GAME_IDS);
+  const games = cat ? GAMES.filter((g) => g.category === cat) : GAMES;
+  const filters: { id: "all" | Category; label: string }[] = [
+    { id: "all", label: "All" },
+    ...CATEGORIES,
+  ];
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="mx-auto min-h-dvh w-full max-w-5xl px-3 pb-16 pt-8 sm:px-6 sm:pt-12">
+      <header className="flex flex-col items-center gap-6 text-center">
+        <p className="font-term text-xl tracking-widest text-neon-yellow">
+          <span className="blink">▶</span> INSERT COIN
+        </p>
+        <h1 className="arcade-title text-2xl leading-snug sm:text-4xl md:text-5xl">
+          PAVEL'S ARCADE
+        </h1>
+        <nav aria-label="Filter games" className="flex flex-wrap justify-center gap-3">
+          {filters.map((f) => {
+            const active = f.id === "all" ? !cat : cat === f.id;
+            return (
+              <Link
+                key={f.id}
+                to="/"
+                search={f.id === "all" ? {} : { cat: f.id }}
+                className="pixel-btn"
+                data-active={active}
+                aria-current={active ? "page" : undefined}
+                style={{ ["--btn" as string]: FILTER_TONES[f.id] }}
+              >
+                {f.label}
+              </Link>
+            );
+          })}
+        </nav>
+      </header>
+
+      <main className="mt-10">
+        <ul className="grid grid-cols-3 gap-3 sm:gap-4 md:grid-cols-5">
+          {games.map((game) => {
+            const high = highScores[game.id] ?? 0;
+            return (
+              <li key={game.id}>
+                <Link
+                  to="/play/$gameId"
+                  params={{ gameId: game.id }}
+                  className="arcade-tile"
+                  style={{ ["--tile" as string]: `var(--neon-${game.color})` }}
+                >
+                  {game.players === 2 && (
+                    <span className="absolute left-0 top-0 bg-neon-yellow px-1.5 py-1 font-pixel text-[8px] text-ink">
+                      2P
+                    </span>
+                  )}
+                  {high > 0 && (
+                    <span className="absolute right-0 top-0 bg-ink/80 px-1.5 font-term text-base leading-tight text-neon-yellow">
+                      HI {high}
+                    </span>
+                  )}
+                  <span className="flex min-h-0 flex-1 items-center justify-center p-[14%] pb-[6%]">
+                    <PixelIcon grid={game.icon} className="tile-icon h-full w-full" />
+                  </span>
+                  <span className="block truncate bg-ink/75 px-1 py-0.5 text-center font-term text-base leading-tight text-foreground sm:text-xl">
+                    {game.title}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="mt-10 text-center font-term text-lg text-muted-foreground">
+          {games.length} {games.length === 1 ? "game" : "games"} · high scores are saved on this
+          device
+        </p>
+      </main>
     </div>
   );
 }

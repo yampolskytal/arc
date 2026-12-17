@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Arcade structure
+- Each game is one isolated component file in `src/games/` (default export, `GameProps` from `src/games/types.ts`); shared pieces live in `src/games/shared/`. Why: games are built and polished one at a time.
+- Game metadata (title, category, tile color, players, pixel icon) lives only in `src/games/registry.ts`; `src/games/components.ts` lazy-loads the component by id. Why: the hub must not bundle game code.
+- Games never touch score storage: they call `setScore`, and `GameShell` + `src/games/highScore.ts` own the high score in localStorage. Why: one consistent score header for every game.
+- Two-player games (`players: 2`) put one player at each end of the phone, with the far side rotated 180 degrees.
