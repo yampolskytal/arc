@@ -98,9 +98,9 @@ export const GAMES: readonly GameMeta[] = [
     ],
   },
   {
-    id: "barrel-climb",
-    title: "Barrel Climb",
-    tagline: "Climb the girders and jump the rolling barrels.",
+    id: "donkey-kong",
+    title: "Donkey Kong",
+    tagline: "Climb the girders, jump the rolling barrels and reach the top.",
     category: "action",
     color: "blue",
     players: 1,
