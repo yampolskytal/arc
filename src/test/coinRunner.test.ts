@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import {
+  COIN_POINTS,
+  GROUND,
+  PIXELS_PER_POINT,
+  RUNNER_W,
+  RUNNER_X,
+  createState,
+  speedAt,
+  step,
+  type Input,
+  type State,
+} from "@/games/coinRunner/engine";
+
+const DT = 1 / 60;
+const IDLE: Input = { jump: false, held: false };
+
+/** A run with nothing on the track. */
+function empty(): State {
+  const state = createState();
+  state.nextIn = Infinity;
+  return state;
+}
+
+function seeded(seed: number) {
+  let s = seed;
+  return () => {
+    s = (s * 1103515245 + 12345) % 2147483648;
+    return s / 2147483648;
+  };
+}
+
+function peak(state: State, held: boolean): number {
+  let top = GROUND;
+  step(state, DT, { jump: true, held: true }, () => 0);
+  for (let i = 0; i < 90; i += 1) {
+    step(state, DT, { jump: false, held }, () => 0);
+    top = Math.min(top, state.runner.y);
+  }
+  return GROUND - top;
+}
+
+describe("Coin Runner rules", () => {
+  it("scores one point per 10 pixels run", () => {
+    const state = empty();
+    for (let i = 0; i < 120; i += 1) step(state, DT, IDLE, () => 0);
+    expect(state.score).toBe(Math.floor(state.distance / PIXELS_PER_POINT));
+    expect(state.score).toBeGreaterThan(15);
+  });
+
+  it("adds 25 points for a coin", () => {
+    const state = empty();
+    state.pickups.push({ x: RUNNER_X + 5, y: GROUND - 6 });
+    step(state, DT, IDLE, () => 0);
+    expect(state.coins).toBe(1);
+    expect(state.pickups).toHaveLength(0);
+    expect(state.score).toBe(COIN_POINTS);
+  });
+
+  it("jumps higher when the button is held than when it is tapped", () => {
+    const high = peak(empty(), true);
+    const low = peak(empty(), false);
+    expect(high).toBeGreaterThan(30);
+    expect(low).toBeLessThan(high - 10);
+  });
+
+  it("lands back on the ground and can jump again", () => {
+    const state = empty();
+    peak(state, true);
+    expect(state.runner.grounded).toBe(true);
+    expect(state.runner.y).toBe(GROUND);
+  });
+
+  it("ends the run on hitting a cactus", () => {
+    const state = empty();
+    state.obstacles.push({ kind: "cactus", x: RUNNER_X + 30, y: GROUND - 15, w: 13, h: 15 });
+    for (let i = 0; i < 60; i += 1) step(state, DT, IDLE, () => 0);
+    expect(state.phase).toBe("over");
+    const frozen = state.score;
+    step(state, DT, IDLE, () => 0);
+    expect(state.score).toBe(frozen);
+  });
+
+  it("clears a cactus with a jump", () => {
+    const state = empty();
+    state.obstacles.push({ kind: "cactus", x: RUNNER_X + 30, y: GROUND - 20, w: 18, h: 20 });
+    step(state, DT, { jump: true, held: true }, () => 0);
+    for (let i = 0; i < 90; i += 1) step(state, DT, { jump: false, held: true }, () => 0);
+    expect(state.phase).toBe("playing");
+  });
+
+  it("lets the runner pass under a bat but not jump into it", () => {
+    const bat = { kind: "bat" as const, x: RUNNER_X + 30, y: GROUND - 40, w: 12, h: 8 };
+    const under = empty();
+    under.obstacles.push({ ...bat });
+    for (let i = 0; i < 90; i += 1) step(under, DT, IDLE, () => 0);
+    expect(under.phase).toBe("playing");
+
+    const into = empty();
+    into.obstacles.push({ ...bat });
+    step(into, DT, { jump: true, held: true }, () => 0);
+    for (let i = 0; i < 90; i += 1) step(into, DT, { jump: false, held: true }, () => 0);
+    expect(into.phase).toBe("over");
+  });
+
+  it("speeds up with distance, up to a cap", () => {
+    expect(speedAt(3000)).toBeGreaterThan(speedAt(0));
+    expect(speedAt(1e9)).toBe(speedAt(1e8));
+  });
+
+  it.each([1, 2, 3, 4, 5])("is always survivable for a careful player (track %i)", (seed) => {
+    const state = createState();
+    const rng = seeded(seed * 7919);
+    let held = false;
+    for (let i = 0; i < 60 * 120 && state.phase === "playing"; i += 1) {
+      const next = state.obstacles.find((o) => o.x + o.w > RUNNER_X);
+      const gap = next ? next.x - (RUNNER_X + RUNNER_W) : Infinity;
+      const jump =
+        next?.kind === "cactus" && state.runner.grounded && gap < state.speed * 0.2 && gap > -4;
+      if (jump) held = true;
+      else if (state.runner.grounded) held = false;
+      step(state, DT, { jump, held }, rng);
+    }
+    expect(state.phase).toBe("playing");
+    expect(state.speed).toBe(speedAt(1e9));
+    expect(state.coins).toBeGreaterThan(0);
+  });
+});

@@ -142,7 +142,7 @@ export const GAMES: readonly GameMeta[] = [
   {
     id: "coin-runner",
     title: "Coin Runner",
-    tagline: "Run forever, jump the gaps and grab the coins.",
+    tagline: "Run forever, jump the cacti and grab the coins.",
     category: "action",
     color: "orange",
     players: 1,
