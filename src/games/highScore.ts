@@ -1,63 +1,144 @@
 import { useCallback, useEffect, useState } from "react";
 
 const PREFIX = "pavels-arcade:highscore:";
+const PLAYER_KEY = "pavels-arcade:player";
+export const NAME_MAX = 10;
+
+export interface HighScore {
+  score: number;
+  /** Who set it; empty when nobody put a name in. */
+  name: string;
+}
+
+const NONE: HighScore = { score: 0, name: "" };
 
 export function highScoreKey(gameId: string): string {
   return `${PREFIX}${gameId}`;
 }
 
-/** The high score only ever goes up, and only for real, positive scores. */
-export function nextHighScore(current: number, score: number): number {
-  if (!Number.isFinite(score)) return current;
-  const whole = Math.floor(score);
-  return whole > current ? whole : current;
+/** Names are arcade style: capitals, digits and spaces, up to 10 characters. */
+export function cleanName(raw: string): string {
+  return raw
+    .toUpperCase()
+    .replace(/[^A-Z0-9 ]/g, "")
+    .replace(/^ +/, "")
+    .slice(0, NAME_MAX);
 }
 
-export function readHighScore(gameId: string): number {
+/** The high score only goes up, and the name goes with whoever beat it. */
+export function nextHighScore(current: HighScore, score: number, name: string): HighScore {
+  if (!Number.isFinite(score)) return current;
+  const whole = Math.floor(score);
+  return whole > current.score ? { score: whole, name: cleanName(name).trim() } : current;
+}
+
+function parse(raw: string | null): HighScore {
+  if (raw === null) return NONE;
   try {
-    const raw = window.localStorage.getItem(highScoreKey(gameId));
-    const value = raw === null ? 0 : Number.parseInt(raw, 10);
-    return Number.isFinite(value) && value > 0 ? value : 0;
+    const value: unknown = JSON.parse(raw);
+    if (typeof value === "number") return value > 0 ? { score: Math.floor(value), name: "" } : NONE;
+    if (typeof value === "object" && value !== null) {
+      const record = value as Record<string, unknown>;
+      const score = record["score"];
+      const name = record["name"];
+      if (typeof score === "number" && Number.isFinite(score) && score > 0) {
+        return { score: Math.floor(score), name: typeof name === "string" ? cleanName(name).trim() : "" };
+      }
+    }
   } catch {
-    return 0;
+    // Unreadable value: treat as no high score.
+  }
+  return NONE;
+}
+
+export function readHighScore(gameId: string): HighScore {
+  try {
+    return parse(window.localStorage.getItem(highScoreKey(gameId)));
+  } catch {
+    return NONE;
   }
 }
 
-function writeHighScore(gameId: string, value: number): void {
+function writeHighScore(gameId: string, value: HighScore): void {
   try {
-    window.localStorage.setItem(highScoreKey(gameId), String(value));
+    window.localStorage.setItem(highScoreKey(gameId), JSON.stringify(value));
   } catch {
     // Storage can be blocked (private mode); the score still shows for this visit.
   }
 }
 
 /** High score for one game, loaded from and saved to this device. */
-export function useHighScore(gameId: string): [number, (score: number) => void] {
-  const [high, setHigh] = useState(0);
+export function useHighScore(gameId: string): {
+  high: HighScore;
+  /** Reports a score; true when it became the new high score. */
+  submit: (score: number, name: string) => boolean;
+  /** Changes the name on the current high score. */
+  rename: (name: string) => void;
+} {
+  const [high, setHigh] = useState<HighScore>(NONE);
 
   useEffect(() => {
     setHigh(readHighScore(gameId));
   }, [gameId]);
 
   const submit = useCallback(
-    (score: number) => {
-      const best = nextHighScore(readHighScore(gameId), score);
+    (score: number, name: string) => {
+      const before = readHighScore(gameId);
+      const best = nextHighScore(before, score, name);
+      if (best === before) return false;
       writeHighScore(gameId, best);
       setHigh(best);
+      return true;
     },
     [gameId],
   );
 
-  return [high, submit];
+  const rename = useCallback(
+    (name: string) => {
+      const before = readHighScore(gameId);
+      if (before.score <= 0) return;
+      const renamed = { score: before.score, name: cleanName(name).trim() };
+      writeHighScore(gameId, renamed);
+      setHigh(renamed);
+    },
+    [gameId],
+  );
+
+  return { high, submit, rename };
+}
+
+/** The player's name, remembered on this device across all games. */
+export function usePlayerName(): [string, (name: string) => void] {
+  const [name, setName] = useState("");
+
+  useEffect(() => {
+    try {
+      setName(cleanName(window.localStorage.getItem(PLAYER_KEY) ?? ""));
+    } catch {
+      // No saved name.
+    }
+  }, []);
+
+  const update = useCallback((raw: string) => {
+    const next = cleanName(raw);
+    setName(next);
+    try {
+      window.localStorage.setItem(PLAYER_KEY, next.trim());
+    } catch {
+      // Name still works for this visit.
+    }
+  }, []);
+
+  return [name, update];
 }
 
 /** High scores for every game, for the hub grid. Empty until the page has loaded. */
-export function useAllHighScores(gameIds: readonly string[]): Record<string, number> {
-  const [scores, setScores] = useState<Record<string, number>>({});
+export function useAllHighScores(gameIds: readonly string[]): Record<string, HighScore> {
+  const [scores, setScores] = useState<Record<string, HighScore>>({});
   const key = gameIds.join("|");
 
   useEffect(() => {
-    const next: Record<string, number> = {};
+    const next: Record<string, HighScore> = {};
     for (const id of key.split("|")) next[id] = readHighScore(id);
     setScores(next);
   }, [key]);

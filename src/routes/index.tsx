@@ -81,7 +81,7 @@ function Index() {
       <main className="mt-10">
         <ul className="grid grid-cols-3 gap-3 sm:gap-4 md:grid-cols-5">
           {games.map((game) => {
-            const high = highScores[game.id] ?? 0;
+            const high = highScores[game.id];
             return (
               <li key={game.id}>
                 <Link
@@ -95,9 +95,9 @@ function Index() {
                       2P
                     </span>
                   )}
-                  {high > 0 && (
-                    <span className="absolute right-0 top-0 bg-ink/80 px-1.5 font-term text-base leading-tight text-neon-yellow">
-                      HI {high}
+                  {high && high.score > 0 && (
+                    <span className="absolute right-0 top-0 max-w-[80%] truncate bg-ink/80 px-1.5 font-term text-base leading-tight text-neon-yellow">
+                      {high.name || "HI"} {high.score}
                     </span>
                   )}
                   <span className="flex min-h-0 flex-1 items-center justify-center p-[14%] pb-[6%]">

@@ -1,7 +1,238 @@
-import { GamePlaceholder } from "./shared/GamePlaceholder";
+import { useEffect, useRef, useState } from "react";
 import type { GameProps } from "./types";
+import { ANSWERS } from "./wordGuess/answers";
+import {
+  MAX_GUESSES,
+  WORD_LENGTH,
+  isValidWord,
+  keyboardStates,
+  pointsForWin,
+  scoreGuess,
+  type LetterState,
+} from "./wordGuess/logic";
 
-/** Word Guess. Placeholder for now; the real game replaces the body of this component. */
-export default function WordGuess(props: GameProps) {
-  return <GamePlaceholder {...props} />;
+type Status = "playing" | "won" | "lost";
+
+const KEY_ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"] as const;
+
+const STATE_STYLE: Record<LetterState, string> = {
+  correct: "border-neon-green bg-neon-green text-ink",
+  present: "border-neon-yellow bg-neon-yellow text-ink",
+  absent: "border-border bg-muted text-muted-foreground",
+};
+
+function pickAnswer(not?: string): string {
+  let word = not;
+  while (word === undefined || word === not) {
+    word = ANSWERS[Math.floor(Math.random() * ANSWERS.length)];
+  }
+  return word;
+}
+
+/** Word Guess: find the secret five-letter word in six tries. */
+export default function WordGuess({ game, score, setScore }: GameProps) {
+  const [answer, setAnswer] = useState(() => pickAnswer());
+  const [guesses, setGuesses] = useState<string[]>([]);
+  const [current, setCurrent] = useState("");
+  const [status, setStatus] = useState<Status>("playing");
+  const [message, setMessage] = useState("");
+  const [shake, setShake] = useState(0);
+
+  const nextRound = () => {
+    if (status === "lost") setScore(0);
+    setAnswer(pickAnswer(answer));
+    setGuesses([]);
+    setCurrent("");
+    setStatus("playing");
+    setMessage("");
+  };
+
+  const reject = (text: string) => {
+    setMessage(text);
+    setShake((n) => n + 1);
+  };
+
+  const press = (key: string) => {
+    if (status !== "playing") {
+      if (key === "enter") nextRound();
+      return;
+    }
+    if (key === "back") {
+      setCurrent(current.slice(0, -1));
+      setMessage("");
+      return;
+    }
+    if (key !== "enter") {
+      if (current.length < WORD_LENGTH) setCurrent(current + key);
+      setMessage("");
+      return;
+    }
+    if (current.length < WORD_LENGTH) return reject("Not enough letters");
+    if (!isValidWord(current)) return reject("Not in word list");
+
+    const next = [...guesses, current];
+    setGuesses(next);
+    setCurrent("");
+    if (current === answer) {
+      const points = pointsForWin(next.length);
+      setStatus("won");
+      setScore(score + points);
+      setMessage(`Solved! +${points}`);
+    } else if (next.length >= MAX_GUESSES) {
+      setStatus("lost");
+      setMessage(`The word was ${answer.toUpperCase()}`);
+    } else {
+      setMessage("");
+    }
+  };
+
+  // The physical keyboard always talks to the latest state.
+  const pressRef = useRef(press);
+  pressRef.current = press;
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+
+      if (event.key === "Enter") {
+        const onButton = target?.tagName === "BUTTON" || target?.tagName === "A";
+        if (onButton && target?.dataset["wgKey"] === undefined) return;
+        event.preventDefault();
+        pressRef.current("enter");
+      } else if (event.key === "Backspace") {
+        pressRef.current("back");
+      } else if (/^[a-zA-Z]$/.test(event.key)) {
+        pressRef.current(event.key.toLowerCase());
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const keys = keyboardStates(guesses, answer);
+  const rows = Array.from({ length: MAX_GUESSES }, (_, r) => r);
+  const cols = Array.from({ length: WORD_LENGTH }, (_, c) => c);
+
+  return (
+    <div
+      className="pixel-panel flex w-full flex-1 flex-col items-center gap-4 px-2 py-5 sm:px-6"
+      style={{ borderColor: `var(--neon-${game.color})` }}
+    >
+      <div className="flex flex-col gap-1.5" role="grid" aria-label="Guesses">
+        {rows.map((r) => {
+          const guess = guesses[r];
+          const states = guess ? scoreGuess(guess, answer) : undefined;
+          const isCurrent = r === guesses.length && status === "playing";
+          const text = guess ?? (isCurrent ? current : "");
+          const justRevealed = r === guesses.length - 1;
+          return (
+            <div
+              key={isCurrent ? `row-${r}-${shake}` : `row-${r}`}
+              role="row"
+              className={`flex gap-1.5 ${isCurrent && shake > 0 && message ? "wg-shake" : ""}`}
+            >
+              {cols.map((c) => {
+                const letter = text.charAt(c);
+                const state = states?.[c];
+                const look = state
+                  ? STATE_STYLE[state]
+                  : letter
+                    ? "border-foreground bg-card text-foreground"
+                    : "border-border bg-card/60 text-foreground";
+                return (
+                  <div
+                    key={c}
+                    role="gridcell"
+                    data-state={state ?? (letter ? "typed" : "empty")}
+                    aria-label={letter ? `${letter.toUpperCase()}${state ? `, ${state}` : ""}` : "empty"}
+                    className={`flex h-[min(13vw,3.5rem)] w-[min(13vw,3.5rem)] items-center justify-center border-[3px] font-pixel text-base uppercase sm:text-xl ${look} ${
+                      state && justRevealed ? "wg-flip" : ""
+                    }`}
+                    style={state && justRevealed ? { animationDelay: `${c * 110}ms` } : undefined}
+                  >
+                    {letter}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="flex min-h-11 flex-wrap items-center justify-center gap-3">
+        <p
+          role="status"
+          className={`font-term text-2xl leading-none ${
+            status === "won" ? "text-neon-green" : status === "lost" ? "text-neon-red" : "text-neon-yellow"
+          }`}
+        >
+          {message}
+        </p>
+        {status !== "playing" && (
+          <button
+            type="button"
+            onClick={nextRound}
+            className="pixel-btn"
+            style={{ ["--btn" as string]: "var(--neon-green)" }}
+          >
+            {status === "won" ? "Next word" : "New game"}
+          </button>
+        )}
+      </div>
+
+      <div className="flex w-full max-w-lg flex-col gap-1.5" aria-label="Keyboard">
+        {KEY_ROWS.map((row, i) => (
+          <div key={row} className="flex justify-center gap-1 sm:gap-1.5">
+            {i === 2 && <Key label="ENTER" name="Enter" wide onPress={() => press("enter")} />}
+            {row.split("").map((letter) => (
+              <Key
+                key={letter}
+                label={letter}
+                name={letter.toUpperCase()}
+                state={keys[letter]}
+                onPress={() => press(letter)}
+              />
+            ))}
+            {i === 2 && <Key label="⌫" name="Delete" wide onPress={() => press("back")} />}
+          </div>
+        ))}
+      </div>
+
+      <p className="max-w-sm text-center text-xs text-muted-foreground">
+        Guess the 5-letter word in 6 tries. Green is the right spot, yellow is in the word but
+        somewhere else. Fewer tries score more, and wins add up until you miss a word.
+      </p>
+    </div>
+  );
+}
+
+function Key({
+  label,
+  name,
+  state,
+  wide,
+  onPress,
+}: {
+  label: string;
+  name: string;
+  state?: LetterState | undefined;
+  wide?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-wg-key=""
+      data-state={state ?? "unused"}
+      aria-label={name}
+      onClick={onPress}
+      className={`flex h-12 min-w-0 items-center justify-center border-2 font-sans text-base font-bold uppercase transition-colors active:translate-y-0.5 ${
+        wide ? "flex-[1.6] text-[11px]" : "flex-1"
+      } ${state ? STATE_STYLE[state] : "border-border bg-secondary text-foreground hover:bg-border"}`}
+    >
+      {label}
+    </button>
+  );
 }

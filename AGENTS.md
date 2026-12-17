@@ -32,5 +32,6 @@ use the editor.
 ## Arcade structure
 - Each game is one isolated component file in `src/games/` (default export, `GameProps` from `src/games/types.ts`); shared pieces live in `src/games/shared/`. Why: games are built and polished one at a time.
 - Game metadata (title, category, tile color, players, pixel icon) lives only in `src/games/registry.ts`; `src/games/components.ts` lazy-loads the component by id. Why: the hub must not bundle game code.
+- A game's own helpers, data and logic go in `src/games/<gameName>/` (e.g. `wordGuess/`), with rule tests in `src/test/`. Why: keeps the component file readable and the rules testable.
 - Games never touch score storage: they call `setScore`, and `GameShell` + `src/games/highScore.ts` own the high score in localStorage. Why: one consistent score header for every game.
 - Two-player games (`players: 2`) put one player at each end of the phone, with the far side rotated 180 degrees.

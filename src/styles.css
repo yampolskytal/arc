@@ -265,6 +265,21 @@
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-6%); }
 }
+@keyframes wg-flip {
+  0% { transform: rotateX(90deg); }
+  100% { transform: rotateX(0deg); }
+}
+@keyframes wg-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+.wg-flip {
+  animation: wg-flip 260ms ease-out backwards;
+}
+.wg-shake {
+  animation: wg-shake 120ms steps(2) 3;
+}
 @keyframes blink {
   0%, 100% { opacity: 1; }
   50% { opacity: 0; }
@@ -273,6 +288,8 @@
 @media (prefers-reduced-motion: reduce) {
   .arcade-title,
   .blink,
+  .wg-flip,
+  .wg-shake,
   .arcade-tile:hover .tile-icon,
   .arcade-tile:focus-visible .tile-icon {
     animation: none;
