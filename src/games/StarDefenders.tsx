@@ -24,72 +24,26 @@ type Phase = "ready" | "playing" | "over";
 /** Highest wave the player can jump straight to. */
 const MAX_START_WAVE = 10;
 
-const SQUID = [
-  ["...xx...", "..xxxx..", ".xxxxxx.", "xx.xx.xx", "xxxxxxxx", "..x..x..", ".x.xx.x.", "x.x..x.x"],
-  ["...xx...", "..xxxx..", ".xxxxxx.", "xx.xx.xx", "xxxxxxxx", ".x.xx.x.", "x......x", ".x....x."],
+// Imperial silhouettes stay inside the original 12 × 8 collision boxes.
+const INTERCEPTOR = [
+  "x..........x", ".x........x.", "..x..gg..x..", "..x.gccg.x..",
+  "..xxxccxxx..", "..x..gg..x..", ".x........x.", "x..........x",
 ] as const;
-const CRAB = [
-  [
-    "..x.....x..",
-    "...x...x...",
-    "..xxxxxxx..",
-    ".xx.xxx.xx.",
-    "xxxxxxxxxxx",
-    "x.xxxxxxx.x",
-    "x.x.....x.x",
-    "...xx.xx...",
-  ],
-  [
-    "..x.....x..",
-    "x..x...x..x",
-    "x.xxxxxxx.x",
-    "xxx.xxx.xxx",
-    "xxxxxxxxxxx",
-    ".xxxxxxxxx.",
-    "..x.....x..",
-    ".x.......x.",
-  ],
+const TIE_ADVANCED = [
+  ".xx......xx.", "xx........xx", "xx...gg...xx", "xx..gccg..xx",
+  "xxxxxccxxxxx", "xx...gg...xx", "xx........xx", ".xx......xx.",
 ] as const;
-const OCTO = [
-  [
-    "....xxxx....",
-    ".xxxxxxxxxx.",
-    "xxxxxxxxxxxx",
-    "xxx..xx..xxx",
-    "xxxxxxxxxxxx",
-    "...xx..xx...",
-    "..xx.xx.xx..",
-    "xx........xx",
-  ],
-  [
-    "....xxxx....",
-    ".xxxxxxxxxx.",
-    "xxxxxxxxxxxx",
-    "xxx..xx..xxx",
-    "xxxxxxxxxxxx",
-    "..xxx..xxx..",
-    ".xx..xx..xx.",
-    "..xx....xx..",
-  ],
+const TIE_FIGHTER = [
+  "xx........xx", "xg...gg...gx", "xg..gccg..gx", "xxxxxccxxxxx",
+  "xxxxxccxxxxx", "xg..gccg..gx", "xg...gg...gx", "xx........xx",
 ] as const;
 const SHIP = [
-  "......x......",
-  ".....xxx.....",
-  ".....xxx.....",
-  ".xxxxxxxxxxx.",
-  "xxxxxxxxxxxxx",
-  "xxxxxxxxxxxxx",
-  "xxxxxxxxxxxxx",
-  "xxxxxxxxxxxxx",
+  "x.....x.....x", "x.....x.....x", ".x....x....x.", "..xr.xxx.rx..",
+  "...xxxcxxx...", "..xr.xxx.rx..", ".x...gxg...x.", "x....r.r....x",
 ] as const;
 const UFO = [
-  ".....xxxxxx.....",
-  "...xxxxxxxxxx...",
-  "..xxxxxxxxxxxx..",
-  ".xx.xx.xx.xx.xx.",
-  "xxxxxxxxxxxxxxxx",
-  "..xxx..xx..xxx..",
-  "...x........x...",
+  ".........xx.....", "......xxxxxx....", "...xxxxxxxxxx...", "xxxxxxxxgxxxxx..",
+  "...xxxxgggxxxxx.", "......xxxxxxccxx", ".........xx.....",
 ] as const;
 const BLAST = [
   "x...x..x...x",
@@ -112,6 +66,7 @@ interface Palette {
   shield: string;
   ufo: string;
   bomb: string;
+  laser: string;
 }
 
 function readPalette(): Palette {
@@ -121,13 +76,14 @@ function readPalette(): Palette {
     ink: token("--ink"),
     white: token("--px-white"),
     gray: token("--px-gray"),
-    top: token("--neon-pink"),
-    mid: token("--neon-violet"),
-    low: token("--neon-green"),
-    ship: token("--neon-cyan"),
-    shield: token("--neon-yellow"),
-    ufo: token("--neon-red"),
-    bomb: token("--neon-orange"),
+    top: token("--px-white"),
+    mid: token("--px-gray"),
+    low: token("--px-white"),
+    ship: token("--px-white"),
+    shield: token("--neon-cyan"),
+    ufo: token("--px-gray"),
+    bomb: token("--neon-green"),
+    laser: token("--neon-red"),
   };
 }
 
@@ -137,13 +93,17 @@ function sprite(
   x: number,
   y: number,
   color: string,
+  palette?: Palette,
 ) {
-  ctx.fillStyle = color;
   const left = Math.round(x);
   const top = Math.round(y);
   art.forEach((row, ry) => {
     for (let rx = 0; rx < row.length; rx += 1) {
-      if (row.charAt(rx) === "x") ctx.fillRect(left + rx, top + ry, 1, 1);
+      const ch = row.charAt(rx);
+      if (ch === ".") continue;
+      ctx.fillStyle = ch === "g" ? palette?.gray ?? color : ch === "c" ? palette?.shield ?? color
+        : ch === "r" ? palette?.laser ?? color : color;
+      ctx.fillRect(left + rx, top + ry, 1, 1);
     }
   });
 }
@@ -151,6 +111,21 @@ function sprite(
 function draw(ctx: CanvasRenderingContext2D, state: State, p: Palette, now: number) {
   ctx.fillStyle = p.ink;
   ctx.fillRect(0, 0, W, H);
+
+  // A distant Death Star: scenery only, behind every ship and shot.
+  ctx.save();
+  ctx.globalAlpha = 0.2;
+  ctx.fillStyle = p.gray;
+  ctx.beginPath();
+  ctx.arc(147, 146, 28, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = p.ink;
+  ctx.fillRect(119, 144, 56, 3);
+  ctx.beginPath();
+  ctx.arc(138, 134, 8, 0, Math.PI * 2);
+  ctx.fill();
+  for (let y = 125; y < 169; y += 7) ctx.fillRect(146, y, 15, 1);
+  ctx.restore();
 
   // Starfield
   ctx.fillStyle = p.gray;
@@ -164,12 +139,12 @@ function draw(ctx: CanvasRenderingContext2D, state: State, p: Palette, now: numb
     const row = Math.floor(i / COLS);
     const x = state.fx + (i % COLS) * PITCH_X;
     const y = state.fy + row * PITCH_Y;
-    if (row === 0) sprite(ctx, SQUID[state.frame], x + 2, y, p.top);
-    else if (row <= 2) sprite(ctx, CRAB[state.frame], x, y, p.mid);
-    else sprite(ctx, OCTO[state.frame], x, y, p.low);
+    if (row === 0) sprite(ctx, INTERCEPTOR, x, y, p.top, p);
+    else if (row <= 2) sprite(ctx, TIE_ADVANCED, x, y, p.mid, p);
+    else sprite(ctx, TIE_FIGHTER, x, y, p.low, p);
   });
 
-  if (state.ufo) sprite(ctx, UFO, state.ufo.x, UFO_Y, p.ufo);
+  if (state.ufo) sprite(ctx, UFO, state.ufo.x, UFO_Y, p.ufo, p);
 
   ctx.fillStyle = p.shield;
   for (const shield of state.shields) {
@@ -185,23 +160,21 @@ function draw(ctx: CanvasRenderingContext2D, state: State, p: Palette, now: numb
   }
 
   const blink = state.player.invuln > 0 && Math.floor(now / 90) % 2 === 0;
-  if (state.phase !== "over" && !blink) sprite(ctx, SHIP, state.player.x, PLAYER_Y, p.ship);
+  if (state.phase !== "over" && !blink) sprite(ctx, SHIP, state.player.x, PLAYER_Y, p.ship, p);
 
-  ctx.fillStyle = p.white;
+  ctx.fillStyle = p.laser;
   for (const shot of state.bullets) ctx.fillRect(Math.round(shot.x), Math.round(shot.y), 1, 4);
   ctx.fillStyle = p.bomb;
   for (const bomb of state.bombs) {
     const x = Math.round(bomb.x);
     const y = Math.round(bomb.y);
-    const wiggle = Math.floor(bomb.y / 3) % 2;
-    ctx.fillRect(x - wiggle, y, 1, 2);
-    ctx.fillRect(x - 1 + wiggle, y + 2, 1, 2);
+    ctx.fillRect(x, y, 1, 4);
   }
 
   for (const blast of state.blasts) sprite(ctx, BLAST, blast.x, blast.y, p.white);
 
-  // Ground line
-  ctx.fillStyle = p.low;
+  // Rebel base perimeter.
+  ctx.fillStyle = p.shield;
   ctx.fillRect(0, H - 3, W, 1);
 }
 
@@ -211,7 +184,7 @@ interface Hud {
   phase: Phase;
 }
 
-/** Star Defenders: shoot down the marching invaders before they land. */
+/** Star Defenders: an X-wing against the descending Imperial fleet. */
 export default function StarDefenders({ game: meta, setScore }: GameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<State | null>(null);
@@ -333,6 +306,10 @@ export default function StarDefenders({ game: meta, setScore }: GameProps) {
       className="pixel-panel flex w-full flex-1 flex-col items-center gap-3 px-2 py-4 sm:px-6"
       style={{ borderColor: `var(--neon-${meta.color})` }}
     >
+      <div className="flex w-full max-w-sm items-center justify-between gap-2 border-b border-neon-yellow/40 pb-2 font-term text-lg leading-none">
+        <span className="text-neon-yellow">REBEL SQUADRON</span>
+        <span className="text-neon-cyan">X-WING · AUTO-FIRE</span>
+      </div>
       <div className="flex w-full max-w-sm items-center justify-between gap-2 font-term text-xl leading-none">
         <LevelPicker
           label="WAVE"
@@ -379,12 +356,12 @@ export default function StarDefenders({ game: meta, setScore }: GameProps) {
           >
             {hud.phase === "ready" ? (
               <p className="bg-ink/85 px-2 font-term text-lg leading-tight text-neon-yellow sm:text-xl">
-                Slide your finger to start
+                Slide to launch your X-wing
               </p>
             ) : (
               <>
                 <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
-                  GAME OVER
+                  GAME OVER<br /><span className="font-term text-lg">The Empire broke through</span>
                 </p>
                 <button
                   type="button"
@@ -406,9 +383,9 @@ export default function StarDefenders({ game: meta, setScore }: GameProps) {
       </div>
 
       <p className="max-w-sm text-center text-xs text-muted-foreground">
-        Your ship fires by itself: slide a finger on the playfield, or use ◀ ▶ or the arrow keys,
-        to aim. Top rows score more and the red saucer is worth 100. Use − and + to jump to a
-        harder wave.
+        Your X-wing fires red lasers automatically. Slide to aim, or use ◀ ▶ / arrow keys.
+        Defend the Rebel base from TIE fighters; the passing Star Destroyer scores 100.
+        Use − and + to jump to a harder wave.
       </p>
     </div>
   );
