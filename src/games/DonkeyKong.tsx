@@ -23,40 +23,31 @@ type Phase = "ready" | EnginePhase;
 const MAX_START_LEVEL = 8;
 
 const HERO = [
-  "..rrrr..",
-  ".rrrrrr.",
-  "..yyky..",
-  ".yyyyyy.",
-  "..yyyy..",
-  ".rbrrbr.",
-  "rrbrrbrr",
-  "y.bbbb.y",
+  "..hhhh..",
+  ".hhhhhh.",
+  "..ssks..",
+  ".ssssss.",
+  "..ssss..",
+  ".wwwwww.",
+  "wwwwwwww",
+  "s.wwww.s",
   "..bbbb..",
   "..b..b..",
   ".bb..bb.",
-  ".rr..rr.",
+  ".hh..hh.",
 ];
-const HERO_STEP = [...HERO.slice(0, 9), ".bb..b..", ".b...bb.", ".rr...rr"];
+const HERO_STEP = [...HERO.slice(0, 9), ".bb..b..", ".b...bb.", ".hh...hh"];
 
-const BARREL = [
-  "..oooo..",
-  ".okooko.",
-  "okooooko",
-  "oookkooo",
-  "oookkooo",
-  "okooooko",
-  ".okooko.",
-  "..oooo..",
-];
-const BARREL_TURN = [
-  "..oooo..",
-  ".oookoo.",
-  "ookooooo",
-  "ooooooko",
-  "okoooooo",
-  "oooookoo",
-  ".ookooo.",
-  "..oooo..",
+// Wooden backrest, seat and four distinct legs; the whole chair tumbles.
+const CHAIR = [
+  ".tttttt.",
+  ".t....t.",
+  ".tttttt.",
+  ".t....t.",
+  "tttttttt",
+  "t.t..t.t",
+  "t.t..t.t",
+  "t.t..t.t",
 ];
 
 const KONG = [
@@ -94,6 +85,9 @@ const PRINCESS = [
 ];
 
 interface Palette {
+  s: string;
+  h: string;
+  t: string;
   r: string;
   b: string;
   y: string;
@@ -108,6 +102,9 @@ function readPalette(): Palette {
   const css = getComputedStyle(document.documentElement);
   const token = (name: string) => css.getPropertyValue(name).trim();
   return {
+    s: "#e5b68b",
+    h: "#423b37",
+    t: "#ba8151",
     r: token("--neon-red"),
     b: token("--neon-blue"),
     y: token("--neon-yellow"),
@@ -186,8 +183,11 @@ function draw(
   sprite(ctx, KONG, 6, surfaceY(KONG_FLOOR, 14) - KONG.length - lift, p);
 
   for (const b of state.barrels) {
-    const turn = Math.floor((b.x + b.y) / 6) % 2 === 0;
-    sprite(ctx, turn ? BARREL : BARREL_TURN, Math.round(b.x) - 4, Math.round(b.y) - 8, p);
+    ctx.save();
+    ctx.translate(Math.round(b.x), Math.round(b.y) - 4);
+    ctx.rotate((Math.floor((b.x + b.y) / 10) % 4) * Math.PI / 2);
+    sprite(ctx, CHAIR, -4, -4, p);
+    ctx.restore();
   }
 
   const hero = state.player;
@@ -232,7 +232,7 @@ const PAD: readonly { hold: Hold; label: string; text: string }[] = [
   { hold: "down", label: "Climb down", text: "▼" },
 ];
 
-/** Donkey Kong: climb the girders, jump the barrels and reach the top. */
+/** Donkey Kong: climb the girders, jump the tumbling chairs and reach the top. */
 export default function DonkeyKong({ game: meta, setScore }: GameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<State | null>(null);
@@ -443,7 +443,7 @@ export default function DonkeyKong({ game: meta, setScore }: GameProps) {
       </div>
 
       <p className="max-w-sm text-center text-xs text-muted-foreground">
-        Climb the ladders to reach the top before the bonus runs down. Jump a barrel for 100. Hold ▲
+        Climb the ladders to reach the top before the bonus runs down. Jump a wooden chair for 100. Hold ▲
         next to a ladder to climb; tap JUMP or the playfield to jump. Keys: arrows or WASD, space to
         jump. Use − and + to jump to a harder level.
       </p>
