@@ -13,7 +13,7 @@ export function isCategory(value: unknown): value is Category {
 export const GAMES: readonly GameMeta[] = [
   {
     id: "twist-contest",
-    title: "Twist Contest",
+    title: "Diner Twist",
     tagline: "Twist in the diner, hit the beat and win the Golden Trophy.",
     category: "action",
     color: "red",
