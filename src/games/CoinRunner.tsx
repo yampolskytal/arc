@@ -33,11 +33,10 @@ const SATELLITE = [
   "......nwwn........", ".....n.n.n........", "....n.....n.......", "...n.......n......",
   "..n.........n.....", ".n...........n....",
 ];
-const PICKUPS = {
-  star: ["....y....", "....y....", "..yyyyy..", "yyyyyyyyy", ".yyyyyyy.", "..yyyyy..", "..yy.yy..", ".yy...yy.", ".y.....y."],
-  oxygen: ["...nnn...", "..wwwww..", "..wcccw..", "..wcccw..", "..wckcw..", "..wcccw..", "..wcccw..", "..wwwww..", "...nnn..."],
-  flag: ["..wyyyyy.", "..wyyyyy.", "..wyyyyy.", "..w......", "..w......", "..w......", "..w......", ".www.....", "nnnnn...."],
-} as const;
+const COIN = [
+  "..yyyyy..", ".ywwyyyy.", "yywykkyyy", "yyykykyyy", "yyykykyyy",
+  "yyykykyyy", "yyykkyyyy", ".yyyyyyy.", "..yyyyy..",
+] as const;
 
 interface Palette {
   r: string;
@@ -149,10 +148,10 @@ function draw(ctx: CanvasRenderingContext2D, state: State, p: Palette) {
     const x = Math.round(pickup.x) - 4;
     const y = Math.round(pickup.y) - 4;
     ctx.globalAlpha = 0.18;
-    ctx.fillStyle = pickup.kind === "oxygen" ? p.c : p.y;
+    ctx.fillStyle = p.y;
     ctx.fillRect(x - 2, y - 2, 13, 13);
     ctx.globalAlpha = 1;
-    sprite(ctx, PICKUPS[pickup.kind], x, y, p);
+    sprite(ctx, COIN, x, y, p);
   }
 
   const { runner } = state;
@@ -166,7 +165,7 @@ interface Hud {
   phase: Phase;
 }
 
-/** Coin Runner: an astronaut jumping lunar hazards and collecting supplies. */
+/** Coin Runner: an astronaut jumping lunar hazards and collecting coins. */
 export default function CoinRunner({ game: meta, setScore }: GameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<State | null>(null);
@@ -280,7 +279,7 @@ export default function CoinRunner({ game: meta, setScore }: GameProps) {
     >
       <div className="flex w-full max-w-xl items-center justify-between gap-2 font-term text-xl leading-none">
         <span className="text-neon-yellow" data-testid="runner-coins">
-          LOOT {hud.coins}
+          COINS {hud.coins}
         </span>
         <span className="text-neon-cyan" data-testid="runner-speed">SPEED {(hud.speed / 95).toFixed(1)}×</span>
       </div>
@@ -337,7 +336,7 @@ export default function CoinRunner({ game: meta, setScore }: GameProps) {
 
       <p className="max-w-sm text-center text-xs text-muted-foreground">
         Tap JUMP or the track; hold for a higher jump. Clear craters, lunar rocks and crashed
-        satellites. Stars, oxygen tanks and moon flags score 25 each. Your moon run gets faster
+        satellites. Collect gold coins for 25 points each. Your moon run gets faster
         over time. Keys: space or up arrow.
       </p>
     </div>
