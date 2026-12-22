@@ -1,7 +1,101 @@
-import { GamePlaceholder } from "./shared/GamePlaceholder";
-import type { GameProps } from "./types";
+import { useEffect, useRef, useState } from 'react';
+import type { GameProps } from './types';
+import { LevelPicker } from './shared/LevelPicker';
+import { capturePointer } from './shared/pointer';
+import { createState, hop, step, nextLevel, MAX_LEVEL, W, H, type Direction, type State } from './roadHopper/engine';
+import { draw } from './roadHopper/art';
 
-/** Road Hopper. Placeholder for now; the real game replaces the body of this component. */
-export default function RoadHopper(props: GameProps) {
-  return <GamePlaceholder {...props} />;
+type Hud = Pick<State, 'phase' | 'level' | 'lives' | 'quip'> & { time: number; couches: number; position: string };
+function readHud(s: State): Hud { return { phase: s.phase, level: s.level, lives: s.lives, quip: s.quip, time: Math.ceil(s.time), couches: s.filled.length, position: `Row ${12 - s.row}, column ${Math.floor(s.x) + 1}` }; }
+
+/** One-player lane crossing, from city chaos to the comfort of a couch. */
+export default function RoadHopper({ game, setScore }: GameProps) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const state = useRef<State>(createState());
+  const [hud, setHud] = useState<Hud>(() => readHud(state.current));
+  const [sound, setSound] = useState(false);
+  const soundOn = useRef(false);
+  const audio = useRef<AudioContext | null>(null);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const move = (dir: Direction) => { hop(state.current, dir); };
+  const fresh = (level: number) => { state.current = createState(level); setScore(0); setHud(readHud(state.current)); };
+  const toggleSound = () => {
+    soundOn.current = !soundOn.current; setSound(soundOn.current);
+    if (soundOn.current) {
+      try { audio.current ??= new AudioContext(); void audio.current.resume().catch(() => {}); } catch { soundOn.current = false; setSound(false); }
+    }
+  };
+  useEffect(() => {
+    const ctx = canvas.current?.getContext('2d');
+    if (!ctx) return;
+    ctx.imageSmoothingEnabled = false;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let last = performance.now(), frame = 0, shown = '', sent = -1;
+    const bleep = (kind: NonNullable<State['sound']>) => {
+      const a = audio.current;
+      if (!soundOn.current || !a || a.state !== 'running') return;
+      const notes = kind === 'hop' ? [440] : kind === 'bonus' ? [660, 880] : kind === 'couch' ? [523, 659, 784, 1046] : [130, 90];
+      notes.forEach((freq, i) => {
+        const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + i * 0.07;
+        o.type = 'square'; o.frequency.value = freq;
+        g.gain.setValueAtTime(0.035, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+        o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + 0.1);
+      });
+    };
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      const dt = Math.min((now - last) / 1000, 0.035); last = now;
+      const s = state.current;
+      if (!document.hidden) step(s, dt);
+      if (s.sound) { bleep(s.sound); s.sound = null; }
+      draw(ctx, s, now / 1000, reduced);
+      if (s.score !== sent) { sent = s.score; setScore(s.score); }
+      const next = readHud(s), key = JSON.stringify(next);
+      if (key !== shown) { shown = key; setHud(next); }
+    };
+    frame = requestAnimationFrame(tick);
+    const keys: Record<string, Direction> = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' };
+    const keydown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      const dir = keys[e.key.toLowerCase()];
+      if (dir) { e.preventDefault(); if (!e.repeat) hop(state.current, dir); }
+    };
+    window.addEventListener('keydown', keydown);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('keydown', keydown); };
+  }, [setScore]);
+  useEffect(() => () => { void audio.current?.close().catch(() => {}); }, []);
+  const controls: { dir: Direction; glyph: string }[] = [{ dir: 'up', glyph: '▲' }, { dir: 'left', glyph: '◀' }, { dir: 'down', glyph: '▼' }, { dir: 'right', glyph: '▶' }];
+  return (
+    <div className="pixel-panel flex w-full flex-1 flex-col items-center gap-3 px-2 py-4 sm:px-6" style={{ borderColor: `var(--neon-${game.color})` }}>
+      <div className="flex w-full max-w-sm flex-wrap items-center justify-between gap-2">
+        <LevelPicker level={hud.level} max={MAX_LEVEL} onPick={fresh} testId="hopper-level" />
+        <button type="button" className="pixel-btn px-2 py-2 text-[9px]" aria-label="8-bit sound" aria-pressed={sound} onClick={toggleSound}>SOUND {sound ? 'ON' : 'OFF'}</button>
+      </div>
+      <div className="flex w-full max-w-sm justify-between gap-2 font-term text-xl">
+        <span className="text-neon-red" data-testid="hopper-lives">♥ {hud.lives}</span>
+        <span className="text-neon-yellow" data-testid="hopper-timer">TIME {hud.time}</span>
+        <span className="text-neon-cyan" data-testid="hopper-couches">COUCHES {hud.couches}/4</span>
+      </div>
+      <div className="relative" style={{ width: 'min(100%, 360px, 28dvh)' }}>
+        <canvas ref={canvas} width={W} height={H} aria-label="Road Hopper crossing. Swipe to hop." className="block h-auto w-full touch-none select-none border-[3px] border-border" style={{ imageRendering: 'pixelated', aspectRatio: `${W}/${H}` }}
+          onPointerDown={e => { capturePointer(e); swipe.current = { x: e.clientX, y: e.clientY }; }}
+          onPointerUp={e => {
+            const start = swipe.current; swipe.current = null;
+            if (!start) return;
+            const dx = e.clientX - start.x, dy = e.clientY - start.y;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
+            move(Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 'right' : 'left' : dy > 0 ? 'down' : 'up');
+          }} onPointerCancel={() => { swipe.current = null; }} onContextMenu={e => e.preventDefault()} />
+        {hud.phase !== 'playing' && <div role="status" className={`absolute inset-x-1 top-[32%] flex flex-col items-center gap-3 bg-ink/90 px-2 py-3 text-center ${hud.phase === 'ready' ? 'pointer-events-none' : ''}`}>
+          {hud.phase === 'ready' ? <><p className="font-pixel text-[10px] text-neon-yellow">THE COUCH IS CALLING</p><p className="font-term text-xl text-px-white">Press an arrow to hop</p></> : hud.phase === 'clear' ? <><p className="font-pixel text-[10px] text-neon-yellow">HOME SWEET HOME!</p><button type="button" className="pixel-btn" onClick={() => { state.current = nextLevel(state.current); setHud(readHud(state.current)); }}>Next level</button></> : <><p className="font-pixel text-[10px] text-neon-red">GAME OVER</p><p className="font-term text-xl text-px-white">{hud.quip}</p><button type="button" className="pixel-btn" onClick={() => fresh(hud.level)}>Play again</button></>}
+        </div>}
+      </div>
+      <span className="sr-only" data-testid="hopper-position">{hud.position}</span>
+      {hud.quip && hud.phase === 'playing' && <p className="text-center font-term text-lg text-neon-yellow">{hud.quip}</p>}
+      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Hop controls">
+        {controls.map(({dir, glyph}, i) => <button type="button" key={dir} aria-label={`Hop ${dir}`} onClick={() => move(dir)} className="pixel-btn h-12 w-16 touch-manipulation p-0" style={{ gridColumn: i === 0 ? 2 : i, gridRow: i === 0 ? 1 : 2 }}><span className="font-sans text-xl">{glyph}</span></button>)}
+      </div>
+      <p className="max-w-sm text-center text-xs text-muted-foreground">Dodge traffic, chairs and zombies. Ride moon rocks, satellites and capsules across the void. Fill four empty couches! Diner snacks give 100 points. Arrows / WASD, D-pad or swipe.</p>
+    </div>
+  );
 }
