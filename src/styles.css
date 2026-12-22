@@ -265,6 +265,45 @@
   94% { opacity: 1; }
   96% { opacity: 0.9; }
 }
+
+/* Pixel Mines: worn quarantine tape and small, stylised blood spatters. */
+.outbreak-frame {
+  position: relative;
+  isolation: isolate;
+  border: 9px solid transparent;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    repeating-linear-gradient(135deg, var(--outbreak-accent) 0 10px, var(--ink) 10px 20px) border-box;
+}
+.outbreak-frame::before {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 4% 6%, var(--neon-red) 0 4px, transparent 5px),
+    radial-gradient(ellipse at 7% 3%, var(--neon-red) 0 2px, transparent 3px),
+    radial-gradient(ellipse at 2% 9%, var(--neon-red) 0 2px, transparent 3px),
+    radial-gradient(ellipse at 98% 24%, var(--neon-red) 0 6px, transparent 7px),
+    radial-gradient(ellipse at 95% 22%, var(--neon-red) 0 2px, transparent 3px),
+    radial-gradient(ellipse at 87% 99%, var(--neon-red) 0 5px, transparent 6px),
+    radial-gradient(ellipse at 91% 98%, var(--neon-red) 0 2px, transparent 3px);
+  opacity: 0.8;
+}
+.outbreak-concrete {
+  background: color-mix(in oklab, var(--px-gray) 28%, var(--ink));
+}
+.outbreak-grass {
+  background:
+    linear-gradient(135deg, transparent 80%, color-mix(in oklab, var(--neon-green) 30%, transparent) 80%),
+    color-mix(in oklab, var(--neon-green) 13%, var(--secondary));
+}
+@keyframes outbreak-pop {
+  from { transform: translateY(10px) scale(0.65); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+.outbreak-pop { animation: outbreak-pop 220ms steps(3) both; }
 @keyframes tile-bob {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-6%); }
@@ -294,6 +333,7 @@
   .blink,
   .wg-flip,
   .wg-shake,
+  .outbreak-pop,
   .arcade-tile:hover .tile-icon,
   .arcade-tile:focus-visible .tile-icon {
     animation: none;

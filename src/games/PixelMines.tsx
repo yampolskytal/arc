@@ -18,14 +18,44 @@ type Tool = "dig" | "flag";
 const NUMBER_COLOURS = ["", "cyan", "green", "yellow", "orange", "pink", "violet", "red", "cyan"];
 const LONG_PRESS = 380;
 
+const HAND = [
+  "..g.g.g....", "..g.g.g.g..", "..g.g.g.g..", "..ggggggg..", ".gggggggg..",
+  "g.ggggggg..", "g.ggggggg..", ".ggggggg...", "..ggggg....", "..ggrgg....", "..ggggg....",
+];
+const ZOMBIE = [
+  "...gggggg...", "..gggggggg..", "..gkkggkkg..", "..gwwggwwg..", "..gggggggg..",
+  "...gkkkkg...", "...ggwwgg...", "....gggg....", "..nnnnnnnn..", ".gnnnrnnnng.",
+  "ggnnnnnnnngg", "g.nnnnnnnn.g", "...nnnnnn...", "...kk..kk...", "..kkk..kkk..",
+];
+
+function OutbreakIcon({ kind, className = "" }: { kind: "hand" | "zombie" | "mark"; className?: string }) {
+  if (kind === "mark") return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" className={className} shapeRendering="crispEdges">
+      <path d="M6 1h4v2h2v3h-2V4H6v2H4V3h2zM2 7h3v2H3v3h3v-2h2v4H2zM11 7h3v7H8v-4h2v2h3V9h-2zM6 6h4v4H6z" fill="var(--neon-yellow)" />
+      <path d="M7 7h2v2H7z" fill="var(--ink)" />
+    </svg>
+  );
+  const art = kind === "hand" ? HAND : ZOMBIE;
+  const colours: Record<string, string> = {
+    g: "var(--neon-green)", k: "var(--ink)", w: "var(--px-white)",
+    n: "var(--px-gray)", r: "var(--neon-red)",
+  };
+  return (
+    <svg viewBox={`0 0 ${art[0]?.length ?? 12} ${art.length}`} aria-hidden="true" className={className} shapeRendering="crispEdges">
+      {art.flatMap((row, y) => row.split("").flatMap((ch, x) => colours[ch]
+        ? [<rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill={colours[ch]} />] : []))}
+    </svg>
+  );
+}
+
 function describe(cell: Cell, board: Board, index: number): string {
   const where = `Row ${Math.floor(index / board.cols) + 1}, column ${(index % board.cols) + 1}`;
   if (cell.open) return `${where}: ${cell.near === 0 ? "empty" : `${cell.near} nearby`}`;
-  if (board.phase === "lost" && cell.mine) return `${where}: mine`;
+  if (board.phase === "lost" && cell.mine) return `${where}: zombie`;
   return `${where}: ${cell.flag ? "flagged" : "hidden"}`;
 }
 
-/** Pixel Mines: open every safe square without digging up a mine. */
+/** Pixel Mines: clear a zombie outbreak zone without disturbing an infected tile. */
 export default function PixelMines({ game: meta, score, setScore }: GameProps) {
   const boardRef = useRef<Board | null>(null);
   if (boardRef.current === null) boardRef.current = createBoard(1);
@@ -86,14 +116,18 @@ export default function PixelMines({ game: meta, score, setScore }: GameProps) {
     else open(index);
   };
 
-  const cellSize = `min(2.4rem, calc((100vw - 3.5rem) / ${board.cols}), calc(52dvh / ${board.rows}))`;
+  const cellSize = `min(2.4rem, calc((100vw - 5rem) / ${board.cols}), calc(52dvh / ${board.rows}))`;
   const lastLevel = board.level >= LEVELS.length;
 
   return (
     <div
-      className="pixel-panel flex w-full flex-1 flex-col items-center gap-3 px-2 py-4 sm:px-6"
-      style={{ borderColor: `var(--neon-${meta.color})` }}
+      className="pixel-panel outbreak-frame flex w-full flex-1 flex-col items-center gap-3 px-2 py-4 sm:px-6"
+      style={{ ["--outbreak-accent" as string]: `var(--neon-${meta.color})` }}
     >
+      <div className="flex w-full max-w-sm items-center justify-between gap-2 border-b border-neon-yellow/40 pb-2 font-term text-lg text-neon-yellow">
+        <span>QUARANTINE ZONE</span>
+        <span className="flex items-center gap-1"><OutbreakIcon kind="mark" className="h-5 w-5" /> BIOHAZARD</span>
+      </div>
       <div className="flex w-full max-w-sm flex-wrap items-center justify-between gap-2 font-term text-xl leading-none">
         <LevelPicker
           level={board.level}
@@ -102,7 +136,7 @@ export default function PixelMines({ game: meta, score, setScore }: GameProps) {
           testId="mines-level"
         />
         <span className="text-neon-red" data-testid="mines-left">
-          MINES {minesLeft(board)}
+          ZOMBIES {minesLeft(board)}
         </span>
         <span className="text-neon-yellow" data-testid="mines-time">
           TIME {seconds}
@@ -112,7 +146,7 @@ export default function PixelMines({ game: meta, score, setScore }: GameProps) {
       <div className="relative">
         <div
           role="grid"
-          aria-label="Minefield"
+          aria-label="Zombie outbreak zone"
           className="grid gap-px border-[3px] border-border bg-border select-none"
           style={{ gridTemplateColumns: `repeat(${board.cols}, ${cellSize})` }}
           onContextMenu={(event) => event.preventDefault()}
@@ -129,7 +163,7 @@ export default function PixelMines({ game: meta, score, setScore }: GameProps) {
                 data-testid={`mine-cell-${index}`}
                 aria-label={describe(cell, board, index)}
                 className={`flex touch-manipulation items-center justify-center font-term leading-none ${
-                  cell.open || showMine ? "bg-ink" : "bg-secondary active:bg-ink"
+                  cell.open || showMine ? "outbreak-concrete" : "outbreak-grass active:bg-ink"
                 }`}
                 style={{
                   height: cellSize,
@@ -178,15 +212,12 @@ export default function PixelMines({ game: meta, score, setScore }: GameProps) {
                 }}
               >
                 {showMine ? (
-                  <span className="font-sans font-bold" style={{ fontSize: "0.7em", color: "var(--px-white)" }}>
-                    ✹
-                  </span>
+                  <OutbreakIcon kind={index === board.hit ? "zombie" : "hand"} className={`h-4/5 w-4/5 ${index === board.hit ? "outbreak-pop" : ""}`} />
                 ) : cell.flag ? (
                   <span
-                    className={`font-sans font-bold ${wrongFlag ? "text-muted-foreground line-through" : "text-neon-red"}`}
-                    style={{ fontSize: "0.7em" }}
+                    className={`flex h-full w-full items-center justify-center ${wrongFlag ? "opacity-40" : ""}`}
                   >
-                    ⚑
+                    <OutbreakIcon kind="mark" className="h-4/5 w-4/5" />
                   </span>
                 ) : cell.open && cell.near > 0 ? (
                   cell.near
@@ -201,8 +232,13 @@ export default function PixelMines({ game: meta, score, setScore }: GameProps) {
             role="status"
             className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-3 px-2 text-center"
           >
+            {board.phase === "lost" && (
+              <div className="outbreak-pop border-2 border-neon-red bg-ink/95 p-2" data-testid="zombie-popup">
+                <OutbreakIcon kind="zombie" className="h-16 w-12" />
+              </div>
+            )}
             <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
-              {board.phase === "won" ? "FIELD CLEARED!" : "BOOM! GAME OVER"}
+              {board.phase === "won" ? "ZONE SECURED!" : "OUTBREAK! GAME OVER"}
             </p>
             {board.phase === "won" ? (
               <button
@@ -231,7 +267,7 @@ export default function PixelMines({ game: meta, score, setScore }: GameProps) {
         {(
           [
             ["dig", "Dig"],
-            ["flag", "⚑ Flag"],
+            ["flag", "Mark"],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -241,19 +277,19 @@ export default function PixelMines({ game: meta, score, setScore }: GameProps) {
             className="pixel-btn h-12"
             style={{
               ["--btn" as string]:
-                tool === id ? (id === "dig" ? "var(--neon-cyan)" : "var(--neon-red)") : "var(--px-gray)",
+                tool === id ? (id === "dig" ? "var(--neon-green)" : "var(--neon-yellow)") : "var(--px-gray)",
             }}
             onClick={() => setTool(id)}
           >
-            {label}
+            {id === "flag" && <OutbreakIcon kind="mark" className="h-5 w-5" />}{label}
           </button>
         ))}
       </div>
 
       <p className="max-w-sm text-center text-xs text-muted-foreground">
-        A number says how many mines touch that square. Tap to dig; switch to Flag, press and hold,
-        or right-click to mark a mine. Tap a number whose mines are all flagged to open the squares
-        around it. Clear a field to keep your score and move up a level; use − and + to pick one.
+        Numbers count nearby zombies. Dig safe ground; switch to Mark, press and hold, or right-click
+        to place a biohazard sign. Tap a number with all its zombies marked to clear the surrounding
+        tiles. Your first dig is safe. Secure the zone to advance; use − and + to pick a level.
       </p>
     </div>
   );
