@@ -1,4 +1,4 @@
 # Current work
-- [x] Implement Road Hopper crossings, lives, timer, couch goals and rule tests.
-- [x] Add themed pixel artwork, controls, optional sounds and matching arcade tile.
-- [x] Check gameplay, restart, level skipping and phone layout.
+- [x] Extend Road Hopper and add a following camera with rule tests.
+- [x] Enlarge the playfield and adapt controls for phones, tablets and desktops.
+- [x] Check scrolling, collisions, restart and device layouts.

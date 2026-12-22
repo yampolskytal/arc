@@ -67,7 +67,7 @@ export function GameShell({ game }: { game: GameMeta }) {
   const needsName = holdsRecord && player.trim() === "";
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-4 px-3 py-4 sm:px-6 sm:py-6">
+    <div className={`mx-auto flex min-h-dvh w-full flex-col gap-4 px-3 py-4 sm:px-6 sm:py-6 ${game.id === "road-hopper" ? "road-shell max-w-4xl" : "max-w-3xl"}`}>
       <header className="flex flex-col gap-3">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <Link to="/" className="pixel-btn justify-self-start">

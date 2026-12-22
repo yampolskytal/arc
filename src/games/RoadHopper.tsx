@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { GameProps } from './types';
 import { LevelPicker } from './shared/LevelPicker';
 import { capturePointer } from './shared/pointer';
-import { createState, hop, step, nextLevel, MAX_LEVEL, W, H, type Direction, type State } from './roadHopper/engine';
+import { createState, hop, step, nextLevel, MAX_LEVEL, W, H, ROWS, CELL, cameraTop, type Direction, type State } from './roadHopper/engine';
 import { draw } from './roadHopper/art';
 
-type Hud = Pick<State, 'phase' | 'level' | 'lives' | 'quip'> & { time: number; couches: number; position: string };
-function readHud(s: State): Hud { return { phase: s.phase, level: s.level, lives: s.lives, quip: s.quip, time: Math.ceil(s.time), couches: s.filled.length, position: `Row ${12 - s.row}, column ${Math.floor(s.x) + 1}` }; }
+type Hud = Pick<State, 'phase' | 'level' | 'lives' | 'quip'> & { time: number; couches: number; position: string; view: string };
+function readHud(s: State): Hud { return { phase: s.phase, level: s.level, lives: s.lives, quip: s.quip, time: Math.ceil(s.time), couches: s.filled.length, position: `Row ${ROWS - s.row}, column ${Math.floor(s.x) + 1}`, view: `Camera row ${Math.floor(cameraTop(s.row) / CELL)}` }; }
 
 /** One-player lane crossing, from city chaos to the comfort of a couch. */
 export default function RoadHopper({ game, setScore }: GameProps) {
@@ -66,17 +66,18 @@ export default function RoadHopper({ game, setScore }: GameProps) {
   useEffect(() => () => { void audio.current?.close().catch(() => {}); }, []);
   const controls: { dir: Direction; glyph: string }[] = [{ dir: 'up', glyph: '▲' }, { dir: 'left', glyph: '◀' }, { dir: 'down', glyph: '▼' }, { dir: 'right', glyph: '▶' }];
   return (
-    <div className="pixel-panel flex w-full flex-1 flex-col items-center gap-3 px-2 py-4 sm:px-6" style={{ borderColor: `var(--neon-${game.color})` }}>
-      <div className="flex w-full max-w-sm flex-wrap items-center justify-between gap-2">
+    <div className="road-game pixel-panel flex w-full flex-col items-center gap-2 p-2 sm:p-3" style={{ borderColor: `var(--neon-${game.color})` }}>
+      <div className="flex w-full flex-wrap items-center justify-between gap-2">
         <LevelPicker level={hud.level} max={MAX_LEVEL} onPick={fresh} testId="hopper-level" />
         <button type="button" className="pixel-btn px-2 py-2 text-[9px]" aria-label="8-bit sound" aria-pressed={sound} onClick={toggleSound}>SOUND {sound ? 'ON' : 'OFF'}</button>
       </div>
-      <div className="flex w-full max-w-sm justify-between gap-2 font-term text-xl">
+      <div className="flex w-full justify-between gap-2 font-term text-xl">
         <span className="text-neon-red" data-testid="hopper-lives">♥ {hud.lives}</span>
         <span className="text-neon-yellow" data-testid="hopper-timer">TIME {hud.time}</span>
         <span className="text-neon-cyan" data-testid="hopper-couches">COUCHES {hud.couches}/4</span>
       </div>
-      <div className="relative" style={{ width: 'min(100%, 360px, 28dvh)' }}>
+      <div className="road-play">
+      <div className="road-field relative">
         <canvas ref={canvas} width={W} height={H} aria-label="Road Hopper crossing. Swipe to hop." className="block h-auto w-full touch-none select-none border-[3px] border-border" style={{ imageRendering: 'pixelated', aspectRatio: `${W}/${H}` }}
           onPointerDown={e => { capturePointer(e); swipe.current = { x: e.clientX, y: e.clientY }; }}
           onPointerUp={e => {
@@ -91,11 +92,13 @@ export default function RoadHopper({ game, setScore }: GameProps) {
         </div>}
       </div>
       <span className="sr-only" data-testid="hopper-position">{hud.position}</span>
-      {hud.quip && hud.phase === 'playing' && <p className="text-center font-term text-lg text-neon-yellow">{hud.quip}</p>}
-      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Hop controls">
-        {controls.map(({dir, glyph}, i) => <button type="button" key={dir} aria-label={`Hop ${dir}`} onClick={() => move(dir)} className="pixel-btn h-12 w-16 touch-manipulation p-0" style={{ gridColumn: i === 0 ? 2 : i, gridRow: i === 0 ? 1 : 2 }}><span className="font-sans text-xl">{glyph}</span></button>)}
+      <span className="sr-only" data-testid="hopper-camera">{hud.view}</span>
+      <div className="road-controls grid grid-cols-3 gap-2" role="group" aria-label="Hop controls">
+        {controls.map(({dir, glyph}, i) => <button type="button" key={dir} aria-label={`Hop ${dir}`} onClick={() => move(dir)} className="pixel-btn h-12 w-full touch-manipulation p-0" style={{ gridColumn: i === 0 ? 2 : i, gridRow: i === 0 ? 1 : 2 }}><span className="font-sans text-xl">{glyph}</span></button>)}
       </div>
-      <p className="max-w-sm text-center text-xs text-muted-foreground">Dodge traffic, chairs and zombies. Ride moon rocks, satellites and capsules across the void. Fill four empty couches! Diner snacks give 100 points. Arrows / WASD, D-pad or swipe.</p>
+      </div>
+      {hud.quip && hud.phase === 'playing' && <p className="text-center font-term text-lg text-neon-yellow">{hud.quip}</p>}
+      <p className="max-w-xl text-center text-xs text-muted-foreground">Dodge traffic, chairs and zombies. Ride moon rocks, satellites and capsules across the void. Fill four empty couches! Diner snacks give 100 points. Arrows / WASD, D-pad or swipe.</p>
     </div>
   );
 }

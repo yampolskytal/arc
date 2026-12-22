@@ -1,4 +1,4 @@
-import { CELL, COLS, COUCHES, H, W, type State, type Mover } from './engine';
+import { CELL, ROWS, COUCHES, H, W, cameraTop, zoneFor, type State, type Mover } from './engine';
 const P: Record<string, string> = { k: '#141725', w: '#e6e8df', n: '#7c8593', d: '#3c4352', r: '#f04952', y: '#ffe36d', b: '#5286c9', s: '#e7b28c', g: '#93aa66', c: '#78e0e8', o: '#b18652' };
 const GUY = ['...kkkk...', '...ssss...', '...sksk...', '...ssss...', '..rrrrrr..', '.ssrrrrss.', '.ssrrrrss.', '...bbbb...', '...bbbb...', '..bb..bb..', '..bb..bb..', '..ww..ww..'];
 const ZOMBIE = ['..gggg..', '..gkgk..', '..gggg..', '.nnggnn.', 'ggnnnngg', '..nnnn..', '..dd.dd.', '..dd.dd.'];
@@ -32,19 +32,23 @@ function mover(ctx: CanvasRenderingContext2D, m: Mover, time: number) {
 }
 export function draw(ctx: CanvasRenderingContext2D, s: State, clock: number, reduced: boolean) {
   rect(ctx, 'k', 0, 0, W, H);
-  for (let row = 0; row < 12; row++) {
+  const progress = reduced ? 1 : 1 - s.hop / 0.14;
+  const playerRow = s.hop > 0 ? s.fromRow + (s.row - s.fromRow) * progress : s.row;
+  ctx.save();
+  ctx.translate(0, -Math.round(cameraTop(playerRow)));
+  for (let row = 0; row < ROWS; row++) {
     const y = row * CELL;
     if (row === 0) { rect(ctx, '#40373d', 0, y, W, CELL); rect(ctx, 'o', 0, y + 18, W, 2); }
-    else if (row <= 4) {
+    else if (zoneFor(row) === 'space') {
       rect(ctx, '#111626', 0, y, W, CELL);
       for (let i = 0; i < 12; i++) rect(ctx, i % 3 ? 'n' : 'w', (i * 37 + row * 13) % W, y + (i * 7) % CELL, 1, 1);
-    } else if (row <= 6) {
+    } else if (zoneFor(row) === 'zombie') {
       rect(ctx, '#42473b', 0, y, W, CELL);
       for (let x = 0; x < W; x += 10) { rect(ctx, 'y', x, y, 5, 2); rect(ctx, 'k', x + 5, y, 5, 2); }
       rect(ctx, 'd', 18 + row * 11, y + 9, 24, 1);
-    } else if (row === 7) {
+    } else if (zoneFor(row) === 'median') {
       for (let x = 0; x < W; x += 5) for (let z = 0; z < CELL; z += 5) rect(ctx, (x + z) % 10 ? 'r' : 'w', x, y + z, 5, 5);
-    } else if (row <= 10) {
+    } else if (zoneFor(row) === 'road') {
       rect(ctx, '#252a37', 0, y, W, CELL);
       for (let x = 4; x < W; x += 26) rect(ctx, 'n', x, y + 18, 12, 1);
     } else {
@@ -59,20 +63,20 @@ export function draw(ctx: CanvasRenderingContext2D, s: State, clock: number, red
     rect(ctx, 'k', x + 4, 14, 12, 5); rect(ctx, s.filled.includes(col) ? 'c' : 'b', x + 5, 14, 10, 3);
     if (s.filled.includes(col)) { ctx.globalAlpha = 0.2; rect(ctx, 'c', x, 0, 20, 18); ctx.globalAlpha = 1; }
   }
-  s.movers.forEach(m => mover(ctx, m, reduced ? 0 : clock));
+  s.movers.filter(m => m.row * CELL + CELL >= cameraTop(playerRow) && m.row * CELL < cameraTop(playerRow) + H).forEach(m => mover(ctx, m, reduced ? 0 : clock));
   if (s.bonus) {
-    const x = s.bonus.col * CELL + 5, y = 7 * CELL + 5;
+    const x = s.bonus.col * CELL + 5, y = 16 * CELL + 5;
     ctx.globalAlpha = 0.25; rect(ctx, 'y', x - 3, y - 3, 16, 16); ctx.globalAlpha = 1;
     if (s.bonus.kind === 'briefcase') { rect(ctx, 'y', x, y + 3, 10, 7); rect(ctx, 'o', x + 3, y, 4, 3); rect(ctx, 'w', x + 4, y + 5, 2, 2); }
     else if (s.bonus.kind === 'burger') { rect(ctx, 'y', x, y + 1, 10, 3); rect(ctx, 'g', x, y + 4, 10, 1); rect(ctx, 'o', x, y + 5, 10, 2); rect(ctx, 'y', x, y + 7, 10, 2); }
     else { rect(ctx, 'w', x + 2, y + 2, 7, 9); rect(ctx, 'r', x + 3, y + 4, 5, 2); rect(ctx, 'c', x + 6, y - 2, 1, 5); }
   }
   if (s.phase !== 'over' && (s.grace <= 0 || Math.floor(clock * 10) % 2 === 0)) {
-    const progress = reduced ? 1 : 1 - s.hop / 0.14;
     const x = s.fromX + (s.x - s.fromX) * progress;
     const row = s.fromRow + (s.row - s.fromRow) * progress;
     const lift = reduced ? 0 : Math.sin(progress * Math.PI) * 3;
     // Once landed on a platform, follow its carried position rather than interpolating.
     sprite(ctx, GUY, (s.hop > 0 ? x : s.x) * CELL - 5, (s.hop > 0 ? row : s.row) * CELL + 4 - lift);
   }
+  ctx.restore();
 }
