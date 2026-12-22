@@ -18,7 +18,7 @@ const START_SPEED = 95;
 const MAX_SPEED = 230;
 
 export interface Obstacle {
-  kind: "cactus" | "bat";
+  kind: "crater" | "rock" | "satellite";
   x: number;
   /** Top edge. */
   y: number;
@@ -27,6 +27,7 @@ export interface Obstacle {
 }
 
 export interface Coin {
+  kind: "star" | "oxygen" | "flag";
   x: number;
   y: number;
 }
@@ -35,6 +36,8 @@ export interface State {
   phase: "playing" | "over";
   /** Pixels run so far. */
   distance: number;
+  /** Active running time, excluding the ready screen. */
+  elapsed: number;
   speed: number;
   coins: number;
   score: number;
@@ -58,6 +61,7 @@ export function createState(): State {
   return {
     phase: "playing",
     distance: 0,
+    elapsed: 0,
     speed: START_SPEED,
     coins: 0,
     score: 0,
@@ -69,29 +73,24 @@ export function createState(): State {
   };
 }
 
-export function speedAt(distance: number): number {
-  return Math.min(MAX_SPEED, START_SPEED + distance * 0.02);
+export function speedAt(seconds: number): number {
+  return Math.min(MAX_SPEED, START_SPEED + seconds * 2.5);
 }
 
 function spawn(state: State, rng: () => number): void {
   const x = W + 8;
-  const bat = state.distance > 500 && rng() < 0.22;
-  if (bat) {
-    // Bats fly at jump height: stay on the ground and run underneath.
-    state.obstacles.push({ kind: "bat", x, y: GROUND - 40, w: 12, h: 8 });
-    if (rng() < 0.6) {
-      for (let i = 0; i < 3; i += 1) state.pickups.push({ x: x - 8 + i * 12, y: GROUND - 6 });
-    }
-  } else {
-    const w = 8 + Math.floor(rng() * 3) * 5;
-    const h = 10 + Math.floor(rng() * 3) * 5;
-    state.obstacles.push({ kind: "cactus", x, y: GROUND - h, w, h });
-    if (rng() < 0.6) {
-      const mid = x + w / 2;
-      state.pickups.push({ x: mid - 13, y: GROUND - h - 10 });
-      state.pickups.push({ x: mid, y: GROUND - h - 15 });
-      state.pickups.push({ x: mid + 13, y: GROUND - h - 10 });
-    }
+  const kinds = ["crater", "rock", "satellite"] as const;
+  const kind = kinds[Math.floor(rng() * kinds.length)] ?? "rock";
+  const w = kind === "crater" ? 18 + Math.floor(rng() * 3) * 4
+    : kind === "satellite" ? 18 : 8 + Math.floor(rng() * 3) * 5;
+  const h = kind === "crater" ? 2 : kind === "satellite" ? 14 : 10 + Math.floor(rng() * 3) * 5;
+  state.obstacles.push({ kind, x, y: GROUND - h, w, h: kind === "crater" ? 4 : h });
+  const pickup = () => (["star", "oxygen", "flag"] as const)[Math.floor(rng() * 3)] ?? "star";
+  if (rng() < 0.6) {
+    const mid = x + w / 2;
+    state.pickups.push({ kind: pickup(), x: mid - 13, y: GROUND - h - 10 });
+    state.pickups.push({ kind: pickup(), x: mid, y: GROUND - h - 15 });
+    state.pickups.push({ kind: pickup(), x: mid + 13, y: GROUND - h - 10 });
   }
   // Always leave room to land and jump again.
   state.nextIn = state.speed * (0.95 + rng() * 0.8);
@@ -99,7 +98,7 @@ function spawn(state: State, rng: () => number): void {
     const from = x + 40;
     for (let i = 0; i < 3; i += 1) {
       const cx = from + i * 12;
-      if (cx < x + state.nextIn - 30) state.pickups.push({ x: cx, y: GROUND - 6 });
+      if (cx < x + state.nextIn - 30) state.pickups.push({ kind: pickup(), x: cx, y: GROUND - 6 });
     }
   }
 }
@@ -127,8 +126,9 @@ export function step(state: State, dt: number, input: Input, rng: () => number):
   }
 
   const moved = state.speed * dt;
+  state.elapsed += dt;
   state.distance += moved;
-  state.speed = speedAt(state.distance);
+  state.speed = speedAt(state.elapsed);
   for (const o of state.obstacles) o.x -= moved;
   for (const c of state.pickups) c.x -= moved;
   state.obstacles = state.obstacles.filter((o) => o.x + o.w > -4);

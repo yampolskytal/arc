@@ -48,9 +48,9 @@ describe("Coin Runner rules", () => {
     expect(state.score).toBeGreaterThan(15);
   });
 
-  it("adds 25 points for a coin", () => {
+  it.each(["star", "oxygen", "flag"] as const)("adds 25 points for a %s", (kind) => {
     const state = empty();
-    state.pickups.push({ x: RUNNER_X + 5, y: GROUND - 6 });
+    state.pickups.push({ kind, x: RUNNER_X + 5, y: GROUND - 6 });
     step(state, DT, IDLE, () => 0);
     expect(state.coins).toBe(1);
     expect(state.pickups).toHaveLength(0);
@@ -71,9 +71,9 @@ describe("Coin Runner rules", () => {
     expect(state.runner.y).toBe(GROUND);
   });
 
-  it("ends the run on hitting a cactus", () => {
+  it.each(["rock", "satellite", "crater"] as const)("ends the run on hitting a %s", (kind) => {
     const state = empty();
-    state.obstacles.push({ kind: "cactus", x: RUNNER_X + 30, y: GROUND - 15, w: 13, h: 15 });
+    state.obstacles.push({ kind, x: RUNNER_X + 30, y: GROUND - 15, w: 13, h: 15 });
     for (let i = 0; i < 60; i += 1) step(state, DT, IDLE, () => 0);
     expect(state.phase).toBe("over");
     const frozen = state.score;
@@ -81,30 +81,33 @@ describe("Coin Runner rules", () => {
     expect(state.score).toBe(frozen);
   });
 
-  it("clears a cactus with a jump", () => {
+  it.each(["rock", "satellite", "crater"] as const)("clears a %s with a jump", (kind) => {
     const state = empty();
-    state.obstacles.push({ kind: "cactus", x: RUNNER_X + 30, y: GROUND - 20, w: 18, h: 20 });
+    state.obstacles.push({ kind, x: RUNNER_X + 30, y: GROUND - 20, w: 18, h: 20 });
     step(state, DT, { jump: true, held: true }, () => 0);
     for (let i = 0; i < 90; i += 1) step(state, DT, { jump: false, held: true }, () => 0);
     expect(state.phase).toBe("playing");
   });
 
-  it("lets the runner pass under a bat but not jump into it", () => {
-    const bat = { kind: "bat" as const, x: RUNNER_X + 30, y: GROUND - 40, w: 12, h: 8 };
-    const under = empty();
-    under.obstacles.push({ ...bat });
-    for (let i = 0; i < 90; i += 1) step(under, DT, IDLE, () => 0);
-    expect(under.phase).toBe("playing");
-
-    const into = empty();
-    into.obstacles.push({ ...bat });
-    step(into, DT, { jump: true, held: true }, () => 0);
-    for (let i = 0; i < 90; i += 1) step(into, DT, { jump: false, held: true }, () => 0);
-    expect(into.phase).toBe("over");
+  it("treats a shallow crater as a gap that must be jumped", () => {
+    const state = empty();
+    state.obstacles.push({ kind: "crater", x: RUNNER_X + 30, y: GROUND - 2, w: 26, h: 4 });
+    for (let i = 0; i < 90; i += 1) step(state, DT, IDLE, () => 0);
+    expect(state.phase).toBe("over");
+    const jumper = empty();
+    jumper.obstacles.push({ kind: "crater", x: RUNNER_X + 30, y: GROUND - 2, w: 26, h: 4 });
+    step(jumper, DT, { jump: true, held: true }, () => 0);
+    for (let i = 0; i < 90; i += 1) step(jumper, DT, { jump: false, held: true }, () => 0);
+    expect(jumper.phase).toBe("playing");
   });
 
-  it("speeds up with distance, up to a cap", () => {
-    expect(speedAt(3000)).toBeGreaterThan(speedAt(0));
+  it("speeds up as active running time passes, up to a cap", () => {
+    expect(speedAt(0)).toBe(95);
+    expect(speedAt(10)).toBe(120);
+    const state = empty();
+    for (let i = 0; i < 600; i += 1) step(state, DT, IDLE, () => 0);
+    expect(state.elapsed).toBeCloseTo(10);
+    expect(state.speed).toBeCloseTo(120);
     expect(speedAt(1e9)).toBe(speedAt(1e8));
   });
 
@@ -116,7 +119,7 @@ describe("Coin Runner rules", () => {
       const next = state.obstacles.find((o) => o.x + o.w > RUNNER_X);
       const gap = next ? next.x - (RUNNER_X + RUNNER_W) : Infinity;
       const jump =
-        next?.kind === "cactus" && state.runner.grounded && gap < state.speed * 0.2 && gap > -4;
+        next !== undefined && state.runner.grounded && gap < state.speed * 0.2 && gap > -4;
       if (jump) held = true;
       else if (state.runner.grounded) held = false;
       step(state, DT, { jump, held }, rng);

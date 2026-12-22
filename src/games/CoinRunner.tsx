@@ -15,26 +15,29 @@ import {
 type Phase = "ready" | "playing" | "over";
 
 const RUN_A = [
-  "...rrrr...",
-  "..rrrrrr..",
-  "..yykyy...",
-  "..yyyyyy..",
-  "...yyyy...",
-  "..cccccc..",
-  ".yccccccy.",
-  ".y.cccc.y.",
-  "...cccc...",
-  "...bbbb...",
-  "..bb..bb..",
-  ".bb....bb.",
-  ".b......b.",
-  "ww......ww",
+  "...wwww...", "..wwwwww..", "..wccccw..", "..wckkcw..", "..wwwwww..",
+  ".nnwwww...", ".nnwwrww..", ".nnwwwwww.", "...wwww...", "...wnnw...",
+  "..ww..ww..", "..ww...ww.", ".nn.....nn", ".ww.....ww",
 ];
-const RUN_B = [...RUN_A.slice(0, 10), "...bbbb...", "...b.bb...", "..bb.b....", "..ww.ww..."];
-const JUMP = [...RUN_A.slice(0, 6), "yccccccccy", "...cccc...", "...cccc...", "..bbbbbb..", ".bb....bb.", "ww......ww", "..........", ".........."];
-
-const BAT_UP = ["v..........v", "vv...vv...vv", "vvvvvvvvvvvv", ".vvvwvvwvvv.", "...vvvvvv...", "....v..v....", "............", "............"];
-const BAT_DOWN = ["............", "............", "....vvvv....", "vvvvwvvwvvvv", "vvvvvvvvvvvv", "vv..vvvv..vv", "v....vv....v", "............"];
+const RUN_B = [...RUN_A.slice(0, 10), "...wwww...", "...wwww...", "..nn.ww...", "..ww.nn..."];
+const JUMP = [...RUN_A.slice(0, 6), "nnwwwwwww.", "..wwwwww..", "...wwww...", "..wwwwww..", ".ww....ww.", ".nn....nn.", ".ww....ww.", ".........."]; 
+const EARTH = [
+  ".....bbbbbb.....", "...bbccccbbbb...", "..bbccggccbbbb..", ".bbccggggcccbbb.",
+  ".bccgggggccccbb.", "bbcccgggccccccbb", "bccccggcccccccbb", "bcccccccccggccbb",
+  "bbccccccggggccbb", "bbccccccggggcbbb", ".bbccccccgggcbb.", ".bbbcccccccccbb.",
+  "..bbbbcccccbbb..", "...bbbbbbbbbb...", ".....bbbbbb.....",
+];
+const SATELLITE = [
+  "........n.........", ".......nn.........", "...bbbbn...bbbb...", "..bccbbn..bbccb...",
+  "..bbbbbnnnbbbbb...", "..bccbnwwnbccb....", "..bbbnwwwwnbbb....", ".....nwwrwn.......",
+  "......nwwn........", ".....n.n.n........", "....n.....n.......", "...n.......n......",
+  "..n.........n.....", ".n...........n....",
+];
+const PICKUPS = {
+  star: ["....y....", "....y....", "..yyyyy..", "yyyyyyyyy", ".yyyyyyy.", "..yyyyy..", "..yy.yy..", ".yy...yy.", ".y.....y."],
+  oxygen: ["...nnn...", "..wwwww..", "..wcccw..", "..wcccw..", "..wckcw..", "..wcccw..", "..wcccw..", "..wwwww..", "...nnn..."],
+  flag: ["..wyyyyy.", "..wyyyyy.", "..wyyyyy.", "..w......", "..w......", "..w......", "..w......", ".www.....", "nnnnn...."],
+} as const;
 
 interface Palette {
   r: string;
@@ -46,6 +49,7 @@ interface Palette {
   w: string;
   k: string;
   gray: string;
+  n: string;
 }
 
 function readPalette(): Palette {
@@ -61,6 +65,7 @@ function readPalette(): Palette {
     w: token("--px-white"),
     k: token("--ink"),
     gray: token("--px-gray"),
+    n: token("--px-gray"),
   };
 }
 
@@ -95,54 +100,59 @@ function draw(ctx: CanvasRenderingContext2D, state: State, p: Palette) {
     ctx.fillRect(Math.floor(x), star.y, 1, 1);
   }
 
-  // Distant skyline.
-  ctx.globalAlpha = 0.28;
-  ctx.fillStyle = p.b;
-  for (let i = 0; i < 9; i += 1) {
-    const x = ((((i * 34 - state.distance * 0.2) % (W + 34)) + W + 34) % (W + 34)) - 34;
-    const h = 14 + ((i * 13) % 22);
-    ctx.fillRect(Math.floor(x), GROUND - h, 22, h);
+  ctx.globalAlpha = 1;
+  sprite(ctx, EARTH, 174, 14, p);
+
+  // Grey regolith with slow-moving distant craters and a sharp foreground.
+  ctx.fillStyle = p.gray;
+  ctx.fillRect(0, GROUND, W, H - GROUND);
+  ctx.globalAlpha = 0.3;
+  ctx.fillStyle = p.w;
+  ctx.fillRect(0, GROUND, W, 1);
+  ctx.globalAlpha = 1;
+  for (let i = 0; i < 12; i += 1) {
+    const x = Math.floor((((i * 23 - state.distance) % (W + 23)) + W + 23) % (W + 23) - 10);
+    const y = GROUND + 4 + ((i * 5) % 12);
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = p.k;
+    ctx.fillRect(x, y, 6 + i % 4, 2);
+    ctx.fillRect(x + 2, y + 2, 3 + i % 3, 1);
+    ctx.fillStyle = p.w;
+    ctx.fillRect(x, y - 1, 5, 1);
   }
   ctx.globalAlpha = 1;
 
-  ctx.fillStyle = p.c;
-  ctx.fillRect(0, GROUND, W, 1);
-  ctx.fillStyle = p.gray;
-  for (let i = 0; i < 12; i += 1) {
-    const x = (((i * 23 - state.distance) % (W + 23)) + W + 23) % (W + 23) - 10;
-    ctx.fillRect(Math.floor(x), GROUND + 4 + ((i * 5) % 12), 5 + (i % 3) * 2, 1);
-  }
-
   for (const o of state.obstacles) {
     const x = Math.round(o.x);
-    if (o.kind === "bat") {
-      sprite(ctx, Math.floor(state.distance / 14) % 2 === 0 ? BAT_UP : BAT_DOWN, x, o.y, p);
-    } else {
-      // A neon cactus: a trunk with stubby arms.
-      ctx.fillStyle = p.g;
-      const mid = x + Math.floor(o.w / 2);
-      ctx.fillRect(mid - 2, o.y, 4, o.h);
-      ctx.fillRect(x, o.y + 4, 2, Math.max(3, o.h - 10));
-      ctx.fillRect(x, o.y + o.h - 6, mid - x, 2);
-      ctx.fillRect(x + o.w - 2, o.y + 2, 2, Math.max(3, o.h - 9));
-      ctx.fillRect(mid, o.y + o.h - 8, x + o.w - mid, 2);
+    if (o.kind === "crater") {
       ctx.fillStyle = p.k;
-      ctx.fillRect(mid - 1, o.y + 2, 1, o.h - 3);
+      ctx.fillRect(x, GROUND - 2, o.w, 5);
+      ctx.fillRect(x + 3, GROUND + 3, o.w - 6, 3);
+      ctx.fillStyle = p.w;
+      ctx.fillRect(x - 1, GROUND - 2, 2, 2);
+      ctx.fillRect(x + o.w - 1, GROUND - 2, 2, 2);
+    } else if (o.kind === "satellite") {
+      sprite(ctx, SATELLITE, x, o.y, p);
+    } else {
+      ctx.fillStyle = p.gray;
+      ctx.fillRect(x + 2, o.y + 3, o.w - 4, o.h - 3);
+      ctx.fillRect(x, o.y + 7, o.w, o.h - 7);
+      ctx.fillRect(x + Math.floor(o.w / 3), o.y, Math.ceil(o.w / 2), 3);
+      ctx.fillStyle = p.w;
+      ctx.fillRect(x + 2, o.y + 3, Math.max(2, o.w - 5), 1);
+      ctx.fillStyle = p.k;
+      ctx.fillRect(x + Math.floor(o.w / 2), o.y + 6, 2, Math.max(2, o.h - 8));
     }
   }
 
-  for (const c of state.pickups) {
-    // Coins spin: their width changes as they turn.
-    const turn = Math.floor((state.distance + c.x * 3) / 18) % 4;
-    const w = turn === 0 ? 6 : turn === 2 ? 2 : 4;
-    const x = Math.round(c.x - w / 2);
-    ctx.fillStyle = p.y;
-    ctx.fillRect(x, c.y - 3, w, 6);
-    if (w > 2) {
-      ctx.fillRect(x + 1, c.y - 4, w - 2, 8);
-      ctx.fillStyle = p.k;
-      ctx.fillRect(x + w / 2 - 0.5, c.y - 2, 1, 4);
-    }
+  for (const pickup of state.pickups) {
+    const x = Math.round(pickup.x) - 4;
+    const y = Math.round(pickup.y) - 4;
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = pickup.kind === "oxygen" ? p.c : p.y;
+    ctx.fillRect(x - 2, y - 2, 13, 13);
+    ctx.globalAlpha = 1;
+    sprite(ctx, PICKUPS[pickup.kind], x, y, p);
   }
 
   const { runner } = state;
@@ -152,10 +162,11 @@ function draw(ctx: CanvasRenderingContext2D, state: State, p: Palette) {
 
 interface Hud {
   coins: number;
+  speed: number;
   phase: Phase;
 }
 
-/** Coin Runner: an endless run. Jump the cacti, stay low under bats, grab the coins. */
+/** Coin Runner: an astronaut jumping lunar hazards and collecting supplies. */
 export default function CoinRunner({ game: meta, setScore }: GameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<State | null>(null);
@@ -163,7 +174,7 @@ export default function CoinRunner({ game: meta, setScore }: GameProps) {
   const started = useRef(false);
   const pressed = useRef(false);
   const held = useRef(false);
-  const [hud, setHud] = useState<Hud>({ coins: 0, phase: "ready" });
+  const [hud, setHud] = useState<Hud>({ coins: 0, speed: 95, phase: "ready" });
 
   const press = () => {
     const state = stateRef.current;
@@ -211,10 +222,10 @@ export default function CoinRunner({ game: meta, setScore }: GameProps) {
 
       draw(ctx, state, palette);
       const phase: Phase = !started.current ? "ready" : state.phase;
-      const key = `${state.coins}|${phase}`;
+      const key = `${state.coins}|${Math.floor(state.speed)}|${phase}`;
       if (key !== shown) {
         shown = key;
-        setHud({ coins: state.coins, phase });
+        setHud({ coins: state.coins, speed: state.speed, phase });
       }
     };
     frame = requestAnimationFrame(tick);
@@ -269,9 +280,9 @@ export default function CoinRunner({ game: meta, setScore }: GameProps) {
     >
       <div className="flex w-full max-w-xl items-center justify-between gap-2 font-term text-xl leading-none">
         <span className="text-neon-yellow" data-testid="runner-coins">
-          COINS {hud.coins}
+          LOOT {hud.coins}
         </span>
-        <span className="text-muted-foreground">25 EACH</span>
+        <span className="text-neon-cyan" data-testid="runner-speed">SPEED {(hud.speed / 95).toFixed(1)}×</span>
       </div>
 
       <div className="relative w-full max-w-xl">
@@ -293,7 +304,7 @@ export default function CoinRunner({ game: meta, setScore }: GameProps) {
           >
             {hud.phase === "ready" ? (
               <p className="bg-ink/85 px-2 font-term text-lg leading-tight text-neon-yellow sm:text-xl">
-                Tap to start running
+                Tap to start your moon run
               </p>
             ) : (
               <>
@@ -325,9 +336,9 @@ export default function CoinRunner({ game: meta, setScore }: GameProps) {
       </button>
 
       <p className="max-w-sm text-center text-xs text-muted-foreground">
-        Tap JUMP or the track to jump; hold for a higher jump. Jump the cacti, stay on the ground
-        under bats, and grab coins for 25 each. The run gets faster the further you go. Keys: space
-        or up arrow.
+        Tap JUMP or the track; hold for a higher jump. Clear craters, lunar rocks and crashed
+        satellites. Stars, oxygen tanks and moon flags score 25 each. Your moon run gets faster
+        over time. Keys: space or up arrow.
       </p>
     </div>
   );
