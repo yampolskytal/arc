@@ -12,6 +12,32 @@ export function isCategory(value: unknown): value is Category {
 
 export const GAMES: readonly GameMeta[] = [
   {
+    id: "twist-contest",
+    title: "Twist Contest",
+    tagline: "Twist in the diner, hit the beat and win the Golden Trophy.",
+    category: "action",
+    color: "red",
+    players: 2,
+    icon: [
+      "rrrrrrrrrrrrrrrr",
+      "rppp........pppr",
+      "rppp........pppr",
+      "...nnn....rrr...",
+      "..nyyyn..ryyyr..",
+      "...yyy....yyy...",
+      "..ccccc..ppppp..",
+      ".yccwccyyppwppy.",
+      "y.ccccc..ppppp.y",
+      "...bbb..pppppp..",
+      "..bb.bb...y.y...",
+      ".ww...ww.ww.ww..",
+      "wwkkwwkkwwkkwwkk",
+      "kkwwkkwwkkwwkkww",
+      "wwkkwwkkwwkkwwkk",
+      "kkwwkkwwkkwwkkww",
+    ],
+  },
+  {
     id: "word-guess",
     title: "Word Guess",
     tagline: "Crack the secret five-letter word in six tries.",

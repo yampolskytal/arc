@@ -19,4 +19,5 @@ export const GAME_COMPONENTS: Record<string, GameComponent> = {
   "road-hopper": lazy(() => import("./RoadHopper")),
   chess: lazy(() => import("./Chess")),
   "globe-guess": lazy(() => import("./GlobeGuess")),
+  "twist-contest": lazy(() => import("./TwistContest")),
 };

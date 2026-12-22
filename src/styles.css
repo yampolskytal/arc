@@ -266,6 +266,24 @@
   96% { opacity: 0.9; }
 }
 
+.twist-diner {
+  background: linear-gradient(var(--card) 0 50%, var(--secondary) 50% 100%);
+}
+.twist-floor {
+  background: conic-gradient(var(--px-white) 25%, var(--ink) 0 50%, var(--px-white) 0 75%, var(--ink) 0) 0 0 / 24px 24px;
+}
+.twist-booth {
+  background: var(--neon-red);
+  border: 3px solid var(--neon-pink);
+  box-shadow: 0 0 12px color-mix(in oklab, var(--neon-red) 55%, transparent), inset 0 -6px 0 color-mix(in oklab, var(--ink) 40%, transparent);
+}
+@keyframes twist-dance {
+  0%, 100% { rotate: -8deg; translate: -3px 0; }
+  50% { rotate: 8deg; translate: 3px -3px; }
+}
+.twist-dance { animation: twist-dance 600ms steps(2) infinite; transform-origin: bottom center; }
+.twist-partner { animation-delay: -300ms; }
+
 /* Pixel Mines: worn quarantine tape and small, stylised blood spatters. */
 .outbreak-frame {
   position: relative;
@@ -334,6 +352,7 @@
   .wg-flip,
   .wg-shake,
   .outbreak-pop,
+  .twist-dance,
   .arcade-tile:hover .tile-icon,
   .arcade-tile:focus-visible .tile-icon {
     animation: none;
