@@ -1,3 +1,4 @@
+import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState } from "react";
 import { LevelPicker } from "./shared/LevelPicker";
 import { capturePointer } from "./shared/pointer";
@@ -161,6 +162,7 @@ export default function Tetris({ game: meta, setScore }: GameProps) {
   };
 
   const press = (key: Hold) => {
+    if (stateRef.current?.phase === "over") return;
     started.current = true;
     act(key);
     held.current[key] = REPEAT_DELAY;
@@ -184,6 +186,7 @@ export default function Tetris({ game: meta, setScore }: GameProps) {
   const controls = useRef({ act, press, lift, turn, slam });
   controls.current = { act, press, lift, turn, slam };
 
+  const keyboard = useRef<Controls | null>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
@@ -204,7 +207,7 @@ export default function Tetris({ game: meta, setScore }: GameProps) {
       const state = stateRef.current;
       if (!state) return;
 
-      if (started.current) {
+      if (started.current && state.phase !== "over") {
         for (const key of ["left", "right", "down"] as const) {
           const left = held.current[key];
           if (left === undefined) continue;
@@ -245,8 +248,6 @@ export default function Tetris({ game: meta, setScore }: GameProps) {
       s: "down",
     };
     const onKey = (event: KeyboardEvent) => {
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
       const key = event.key.toLowerCase();
       const down = event.type === "keydown";
       const holdKey = HOLD_KEYS[key];
@@ -264,11 +265,6 @@ export default function Tetris({ game: meta, setScore }: GameProps) {
         event.preventDefault();
         controls.current.turn(-1);
       } else if (key === " ") {
-        if (target?.tagName === "BUTTON") {
-          // Space belongs to the game while playing, not to the last button tapped.
-          if (stateRef.current?.phase === "over") return;
-          target.blur();
-        }
         event.preventDefault();
         controls.current.slam();
       }
@@ -276,14 +272,10 @@ export default function Tetris({ game: meta, setScore }: GameProps) {
     const onBlur = () => {
       held.current = {};
     };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("keyup", onKey);
-    window.addEventListener("blur", onBlur);
+    keyboard.current = { down: onKey, up: onKey, release: onBlur };
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("keyup", onKey);
-      window.removeEventListener("blur", onBlur);
+      keyboard.current = null;
     };
   }, [setScore]);
 
@@ -306,7 +298,18 @@ export default function Tetris({ game: meta, setScore }: GameProps) {
   );
 
   return (
-    <div
+    <GamePanel
+      instructions={
+        <p className="max-w-sm text-center text-xs text-muted-foreground">
+          Fill a row to clear it: 100, 300, 500 or 800 for 1 to 4 rows at once, times the level. Tap
+          the board or ↻ to rotate, hold ◀ ▶ ▼ to slide, DROP to slam down. Keys: arrows, Z/X,
+          space. Use − and + to start on a faster level.
+        </p>
+      }
+      controls={keyboard}
+      bindings="Move ← → · Drop ↓ / SPACE · Rotate Z / X · Level −/+"
+      phase={hud.phase}
+      enter={() => startAt(startLevel.current, true)}
       className="pixel-panel flex w-full flex-1 flex-col items-center gap-3 px-2 py-4 sm:px-6"
       style={{ borderColor: `var(--neon-${meta.color})` }}
     >
@@ -331,44 +334,46 @@ export default function Tetris({ game: meta, setScore }: GameProps) {
         </span>
       </div>
 
-      <div className="relative" style={{ width: `min(100%, calc(48dvh * ${COLS} / ${ROWS}))` }}>
-        <canvas
-          ref={canvasRef}
-          width={COLS * CELL}
-          height={ROWS * CELL}
-          aria-label="Tetris board. Tap to rotate the piece."
-          className="block h-auto w-full touch-none border-[3px] border-border select-none"
-          style={{ imageRendering: "pixelated", aspectRatio: `${COLS} / ${ROWS}` }}
-          onPointerDown={() => turn(1)}
-        />
-        {hud.phase !== "playing" && (
-          <div
-            role="status"
-            className={`absolute inset-x-0 top-[38%] flex flex-col items-center gap-3 px-2 text-center ${
-              hud.phase === "ready" ? "pointer-events-none" : ""
-            }`}
-          >
-            {hud.phase === "ready" ? (
-              <p className="bg-ink/85 px-2 font-term text-lg leading-tight text-neon-yellow sm:text-xl">
-                Press a button to start
-              </p>
-            ) : (
-              <>
-                <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
-                  GAME OVER
+      <div className="game-stage">
+        <div className="relative" style={{ width: `min(100%, calc(100cqh * ${COLS} / ${ROWS}))` }}>
+          <canvas
+            ref={canvasRef}
+            width={COLS * CELL}
+            height={ROWS * CELL}
+            aria-label="Tetris board. Tap to rotate the piece."
+            className="block h-auto w-full touch-none border-[3px] border-border select-none"
+            style={{ imageRendering: "pixelated", aspectRatio: `${COLS} / ${ROWS}` }}
+            onPointerDown={() => turn(1)}
+          />
+          {hud.phase !== "playing" && (
+            <div
+              role="status"
+              className={`absolute inset-x-0 top-[38%] flex flex-col items-center gap-3 px-2 text-center ${
+                hud.phase === "ready" ? "pointer-events-none" : ""
+              }`}
+            >
+              {hud.phase === "ready" ? (
+                <p className="bg-ink/85 px-2 font-term text-lg leading-tight text-neon-yellow sm:text-xl">
+                  Press a button to start
                 </p>
-                <button
-                  type="button"
-                  onClick={() => startAt(startLevel.current, true)}
-                  className="pixel-btn"
-                  style={{ ["--btn" as string]: "var(--neon-green)" }}
-                >
-                  Play again
-                </button>
-              </>
-            )}
-          </div>
-        )}
+              ) : (
+                <>
+                  <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
+                    GAME OVER
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => startAt(startLevel.current, true)}
+                    className="pixel-btn"
+                    style={{ ["--btn" as string]: "var(--neon-green)" }}
+                  >
+                    Play again
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="grid w-full max-w-sm grid-cols-[1fr_1fr_1fr_1fr_1.5fr] gap-2">
@@ -396,12 +401,6 @@ export default function Tetris({ game: meta, setScore }: GameProps) {
           DROP
         </button>
       </div>
-
-      <p className="max-w-sm text-center text-xs text-muted-foreground">
-        Fill a row to clear it: 100, 300, 500 or 800 for 1 to 4 rows at once, times the level. Tap
-        the board or ↻ to rotate, hold ◀ ▶ ▼ to slide, DROP to slam down. Keys: arrows, Z/X, space.
-        Use − and + to start on a faster level.
-      </p>
-    </div>
+    </GamePanel>
   );
 }

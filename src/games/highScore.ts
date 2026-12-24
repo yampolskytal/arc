@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const PREFIX = "pavels-arcade:highscore:";
 const PLAYER_KEY = "pavels-arcade:player";
@@ -42,7 +42,10 @@ function parse(raw: string | null): HighScore {
       const score = record["score"];
       const name = record["name"];
       if (typeof score === "number" && Number.isFinite(score) && score > 0) {
-        return { score: Math.floor(score), name: typeof name === "string" ? cleanName(name).trim() : "" };
+        return {
+          score: Math.floor(score),
+          name: typeof name === "string" ? cleanName(name).trim() : "",
+        };
       }
     }
   } catch {
@@ -77,16 +80,20 @@ export function useHighScore(gameId: string): {
 } {
   const [high, setHigh] = useState<HighScore>(NONE);
 
+  const bestRef = useRef(NONE);
   useEffect(() => {
-    setHigh(readHighScore(gameId));
+    bestRef.current = readHighScore(gameId);
+    setHigh(bestRef.current);
   }, [gameId]);
 
   const submit = useCallback(
     (score: number, name: string) => {
-      const before = readHighScore(gameId);
+      const stored = readHighScore(gameId);
+      const before = stored.score > bestRef.current.score ? stored : bestRef.current;
       const best = nextHighScore(before, score, name);
       if (best === before) return false;
       writeHighScore(gameId, best);
+      bestRef.current = best;
       setHigh(best);
       return true;
     },
@@ -95,10 +102,11 @@ export function useHighScore(gameId: string): {
 
   const rename = useCallback(
     (name: string) => {
-      const before = readHighScore(gameId);
-      if (before.score <= 0) return;
+      const before = bestRef.current;
+      if (before.score <= 0 || readHighScore(gameId).score > before.score) return;
       const renamed = { score: before.score, name: cleanName(name).trim() };
       writeHighScore(gameId, renamed);
+      bestRef.current = renamed;
       setHigh(renamed);
     },
     [gameId],

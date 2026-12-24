@@ -15,7 +15,7 @@ export function LevelPicker({
 }) {
   const name = label.toLowerCase();
   return (
-    <div className="flex items-center gap-2" role="group" aria-label={`Choose ${name}`}>
+    <div data-level className="flex items-center gap-2" role="group" aria-label={`Choose ${name}`}>
       <button
         type="button"
         className="pixel-btn h-8 w-8 p-0"

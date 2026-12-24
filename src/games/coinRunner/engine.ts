@@ -81,8 +81,12 @@ function spawn(state: State, rng: () => number): void {
   const x = W + 8;
   const kinds = ["crater", "rock", "satellite"] as const;
   const kind = kinds[Math.floor(rng() * kinds.length)] ?? "rock";
-  const w = kind === "crater" ? 18 + Math.floor(rng() * 3) * 4
-    : kind === "satellite" ? 18 : 8 + Math.floor(rng() * 3) * 5;
+  const w =
+    kind === "crater"
+      ? 18 + Math.floor(rng() * 3) * 4
+      : kind === "satellite"
+        ? 18
+        : 8 + Math.floor(rng() * 3) * 5;
   const h = kind === "crater" ? 2 : kind === "satellite" ? 14 : 10 + Math.floor(rng() * 3) * 5;
   state.obstacles.push({ kind, x, y: GROUND - h, w, h: kind === "crater" ? 4 : h });
   const pickup = () => (["star", "oxygen", "flag"] as const)[Math.floor(rng() * 3)] ?? "star";
@@ -105,7 +109,14 @@ function spawn(state: State, rng: () => number): void {
 
 /** Advances the run by `dt` seconds. */
 export function step(state: State, dt: number, input: Input, rng: () => number): void {
-  if (state.phase === "over") return;
+  // Keep the 60 Hz jump arc on slow frames. A press is an edge, not a held action.
+  const parts = Math.max(1, Math.round(dt * 60));
+  for (let i = 0; i < parts && state.phase === "playing"; i += 1) {
+    tick(state, dt / parts, i === 0 ? input : { jump: false, held: input.held }, rng);
+  }
+}
+
+function tick(state: State, dt: number, input: Input, rng: () => number): void {
   const { runner } = state;
 
   state.buffer = input.jump ? BUFFER : Math.max(0, state.buffer - dt);
@@ -143,7 +154,8 @@ export function step(state: State, dt: number, input: Input, rng: () => number):
 
   state.pickups = state.pickups.filter((c) => {
     if (c.x < -6) return false;
-    const got = c.x + 4 > left - 2 && c.x - 4 < right + 2 && c.y + 4 > top - 2 && c.y - 4 < bottom + 2;
+    const got =
+      c.x + 4 > left - 2 && c.x - 4 < right + 2 && c.y + 4 > top - 2 && c.y - 4 < bottom + 2;
     if (got) state.coins += 1;
     return !got;
   });

@@ -1,3 +1,4 @@
+import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { LevelPicker } from "./shared/LevelPicker";
 import { capturePointer } from "./shared/pointer";
@@ -47,7 +48,12 @@ function readPalette(): Palette {
     wall: token("--neon-blue"),
     pac: token("--neon-yellow"),
     door: token("--neon-pink"),
-    ghosts: [token("--neon-red"), token("--neon-pink"), token("--neon-cyan"), token("--neon-orange")],
+    ghosts: [
+      token("--neon-red"),
+      token("--neon-pink"),
+      token("--neon-cyan"),
+      token("--neon-orange"),
+    ],
   };
 }
 
@@ -188,16 +194,18 @@ export default function PacMan({ game: meta, setScore }: GameProps) {
   if (stateRef.current === null) stateRef.current = createState();
   const started = useRef(false);
   const startLevel = useRef(1);
-  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
   const [hud, setHud] = useState<Hud>({ level: 1, lives: 3, phase: "ready" });
 
   const turn = (dir: number) => {
     const state = stateRef.current;
-    if (state) state.pac.want = dir;
+    if (!state || state.phase === "over") return;
+    state.pac.want = dir;
     started.current = true;
   };
 
   const startAt = (level: number, play: boolean) => {
+    swipe.current = null;
     startLevel.current = level;
     stateRef.current = createState(level);
     started.current = play;
@@ -206,14 +214,15 @@ export default function PacMan({ game: meta, setScore }: GameProps) {
 
   const onSwipeMove = (event: PointerEvent<HTMLCanvasElement>) => {
     const from = swipe.current;
-    if (!from) return;
+    if (!from || from.id !== event.pointerId) return;
     const mx = event.clientX - from.x;
     const my = event.clientY - from.y;
     if (Math.abs(mx) < SWIPE && Math.abs(my) < SWIPE) return;
     turn(Math.abs(mx) > Math.abs(my) ? (mx > 0 ? RIGHT : LEFT) : my > 0 ? DOWN : UP);
-    swipe.current = { x: event.clientX, y: event.clientY };
+    swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
   };
 
+  const keyboard = useRef<Controls | null>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
@@ -250,24 +259,31 @@ export default function PacMan({ game: meta, setScore }: GameProps) {
     frame = requestAnimationFrame(tick);
 
     const onKey = (event: KeyboardEvent) => {
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
       const dir = KEYS[event.key.toLowerCase()];
       if (dir === undefined) return;
       event.preventDefault();
-      const state = stateRef.current;
-      if (state) state.pac.want = dir;
-      started.current = true;
+      turn(dir);
     };
-    window.addEventListener("keydown", onKey);
+    keyboard.current = { down: onKey };
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("keydown", onKey);
+      keyboard.current = null;
     };
   }, [setScore]);
 
   return (
-    <div
+    <GamePanel
+      instructions={
+        <p className="max-w-sm text-center text-xs text-muted-foreground">
+          Eat every dot. A big pellet scares the ghosts so you can eat them for 200, 400, 800 and
+          1600. Swipe on the maze, use the arrow pad, or the arrow keys / WASD. Use − and + to jump
+          to a harder level.
+        </p>
+      }
+      controls={keyboard}
+      bindings="Move ↑ ↓ ← → / WASD · Level −/+"
+      phase={hud.phase}
+      enter={() => startAt(startLevel.current, true)}
       className="pixel-panel flex w-full flex-1 flex-col items-center gap-3 px-2 py-4 sm:px-6"
       style={{ borderColor: `var(--neon-${meta.color})` }}
     >
@@ -278,59 +294,66 @@ export default function PacMan({ game: meta, setScore }: GameProps) {
           onPick={(level) => startAt(level, false)}
           testId="pacman-level"
         />
-        <span className="text-neon-yellow" aria-label={`${hud.lives} lives`} data-testid="pacman-lives">
+        <span
+          className="text-neon-yellow"
+          aria-label={`${hud.lives} lives`}
+          data-testid="pacman-lives"
+        >
           {"●".repeat(Math.max(0, hud.lives)) || "-"}
         </span>
       </div>
 
-      <div className="relative" style={{ width: `min(100%, calc(44dvh * ${COLS} / ${ROWS}))` }}>
-        <canvas
-          ref={canvasRef}
-          width={COLS * TILE}
-          height={ROWS * TILE}
-          aria-label="Pac-Man maze. Swipe to steer."
-          className="block h-auto w-full touch-none border-[3px] border-border select-none"
-          style={{ imageRendering: "pixelated", aspectRatio: `${COLS} / ${ROWS}` }}
-          onPointerDown={(event) => {
-            capturePointer(event);
-            swipe.current = { x: event.clientX, y: event.clientY };
-          }}
-          onPointerMove={onSwipeMove}
-          onPointerUp={() => {
-            swipe.current = null;
-          }}
-          onPointerCancel={() => {
-            swipe.current = null;
-          }}
-        />
-        {(hud.phase === "ready" || hud.phase === "over") && (
-          <div
-            role="status"
-            className={`absolute inset-x-0 top-[52%] flex flex-col items-center gap-3 px-2 text-center ${
-              hud.phase === "ready" ? "pointer-events-none" : ""
-            }`}
-          >
-            {hud.phase === "ready" ? (
-              <p className="bg-ink/85 px-2 font-term text-lg leading-tight text-neon-yellow sm:text-xl">
-                Swipe or press an arrow to start
-              </p>
-            ) : (
-              <>
-                <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
-                  GAME OVER
+      <div className="game-stage">
+        <div className="relative" style={{ width: `min(100%, calc(100cqh * ${COLS} / ${ROWS}))` }}>
+          <canvas
+            ref={canvasRef}
+            width={COLS * TILE}
+            height={ROWS * TILE}
+            aria-label="Pac-Man maze. Swipe to steer."
+            className="block h-auto w-full touch-none border-[3px] border-border select-none"
+            style={{ imageRendering: "pixelated", aspectRatio: `${COLS} / ${ROWS}` }}
+            onPointerDown={(event) => {
+              if (swipe.current) return;
+              capturePointer(event);
+              swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+            }}
+            onPointerMove={onSwipeMove}
+            onPointerUp={(pointer) => {
+              if (swipe.current?.id === pointer.pointerId) swipe.current = null;
+            }}
+            onPointerCancel={(pointer) => {
+              if (swipe.current?.id === pointer.pointerId) swipe.current = null;
+            }}
+          />
+          {(hud.phase === "ready" || hud.phase === "over") && (
+            <div
+              role="status"
+              className={`absolute inset-x-0 top-[52%] flex flex-col items-center gap-3 px-2 text-center ${
+                hud.phase === "ready" ? "pointer-events-none" : ""
+              }`}
+            >
+              {hud.phase === "ready" ? (
+                <p className="bg-ink/85 px-2 font-term text-lg leading-tight text-neon-yellow sm:text-xl">
+                  Swipe or press an arrow to start
                 </p>
-                <button
-                  type="button"
-                  onClick={() => startAt(startLevel.current, true)}
-                  className="pixel-btn"
-                  style={{ ["--btn" as string]: "var(--neon-green)" }}
-                >
-                  Play again
-                </button>
-              </>
-            )}
-          </div>
-        )}
+              ) : (
+                <>
+                  <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
+                    GAME OVER
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => startAt(startLevel.current, true)}
+                    className="pixel-btn"
+                    style={{ ["--btn" as string]: "var(--neon-green)" }}
+                  >
+                    Play again
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-[4.5rem_4.5rem_4.5rem] grid-rows-2 gap-2">
@@ -342,19 +365,15 @@ export default function PacMan({ game: meta, setScore }: GameProps) {
             className={`pixel-btn h-12 touch-none select-none ${key.place}`}
             style={{ ["--btn" as string]: "var(--neon-yellow)" }}
             onPointerDown={() => turn(key.dir)}
-            onClick={() => turn(key.dir)}
+            onClick={(event) => {
+              if (event.detail === 0) turn(key.dir);
+            }}
             onContextMenu={(event) => event.preventDefault()}
           >
             <span className="font-sans text-lg font-bold">{key.text}</span>
           </button>
         ))}
       </div>
-
-      <p className="max-w-sm text-center text-xs text-muted-foreground">
-        Eat every dot. A big pellet scares the ghosts so you can eat them for 200, 400, 800 and
-        1600. Swipe on the maze, use the arrow pad, or the arrow keys / WASD. Use − and + to jump to
-        a harder level.
-      </p>
-    </div>
+    </GamePanel>
   );
 }

@@ -1,3 +1,4 @@
+import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState } from "react";
 import type { GameProps } from "./types";
 import { ANSWERS } from "./wordGuess/answers";
@@ -90,25 +91,25 @@ export default function WordGuess({ game, score, setScore }: GameProps) {
   const pressRef = useRef(press);
   pressRef.current = press;
 
+  const keyboard = useRef<Controls | null>(null);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
 
       if (event.key === "Enter") {
-        const onButton = target?.tagName === "BUTTON" || target?.tagName === "A";
-        if (onButton && target?.dataset["wgKey"] === undefined) return;
         event.preventDefault();
         pressRef.current("enter");
       } else if (event.key === "Backspace") {
+        event.preventDefault();
         pressRef.current("back");
       } else if (/^[a-zA-Z]$/.test(event.key)) {
         pressRef.current(event.key.toLowerCase());
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    keyboard.current = { down: onKeyDown };
+    return () => {
+      keyboard.current = null;
+    };
   }, []);
 
   const keys = keyboardStates(guesses, answer);
@@ -116,56 +117,76 @@ export default function WordGuess({ game, score, setScore }: GameProps) {
   const cols = Array.from({ length: WORD_LENGTH }, (_, c) => c);
 
   return (
-    <div
+    <GamePanel
+      instructions={
+        <p className="max-w-sm text-center text-xs text-muted-foreground">
+          Guess the 5-letter word in 6 tries. Green is the right spot, yellow is in the word but
+          somewhere else. Fewer tries score more, and wins add up until you miss a word.
+        </p>
+      }
+      controls={keyboard}
+      bindings="Type A–Z · Erase BACKSPACE · Guess ENTER"
+      phase={status === "playing" && !current && !guesses.length ? "idle" : status}
+      enter={() => {
+        if (status !== "playing") nextRound();
+      }}
       className="pixel-panel flex w-full flex-1 flex-col items-center gap-4 px-2 py-5 sm:px-6"
       style={{ borderColor: `var(--neon-${game.color})` }}
     >
-      <div className="flex flex-col gap-1.5" role="grid" aria-label="Guesses">
-        {rows.map((r) => {
-          const guess = guesses[r];
-          const states = guess ? scoreGuess(guess, answer) : undefined;
-          const isCurrent = r === guesses.length && status === "playing";
-          const text = guess ?? (isCurrent ? current : "");
-          const justRevealed = r === guesses.length - 1;
-          return (
-            <div
-              key={isCurrent ? `row-${r}-${shake}` : `row-${r}`}
-              role="row"
-              className={`flex gap-1.5 ${isCurrent && shake > 0 && message ? "wg-shake" : ""}`}
-            >
-              {cols.map((c) => {
-                const letter = text.charAt(c);
-                const state = states?.[c];
-                const look = state
-                  ? STATE_STYLE[state]
-                  : letter
-                    ? "border-foreground bg-card text-foreground"
-                    : "border-border bg-card/60 text-foreground";
-                return (
-                  <div
-                    key={c}
-                    role="gridcell"
-                    data-state={state ?? (letter ? "typed" : "empty")}
-                    aria-label={letter ? `${letter.toUpperCase()}${state ? `, ${state}` : ""}` : "empty"}
-                    className={`flex h-[min(13vw,3.5rem)] w-[min(13vw,3.5rem)] items-center justify-center border-[3px] font-pixel text-base uppercase sm:text-xl ${look} ${
-                      state && justRevealed ? "wg-flip" : ""
-                    }`}
-                    style={state && justRevealed ? { animationDelay: `${c * 110}ms` } : undefined}
-                  >
-                    {letter}
-                  </div>
-                );
-              })}
-            </div>
-          );
-        })}
+      <div className="game-stage">
+        <div className="flex flex-col gap-1.5" role="grid" aria-label="Guesses">
+          {rows.map((r) => {
+            const guess = guesses[r];
+            const states = guess ? scoreGuess(guess, answer) : undefined;
+            const isCurrent = r === guesses.length && status === "playing";
+            const text = guess ?? (isCurrent ? current : "");
+            const justRevealed = r === guesses.length - 1;
+            return (
+              <div
+                key={isCurrent ? `row-${r}-${shake}` : `row-${r}`}
+                role="row"
+                className={`flex gap-1.5 ${isCurrent && shake > 0 && message ? "wg-shake" : ""}`}
+              >
+                {cols.map((c) => {
+                  const letter = text.charAt(c);
+                  const state = states?.[c];
+                  const look = state
+                    ? STATE_STYLE[state]
+                    : letter
+                      ? "border-foreground bg-card text-foreground"
+                      : "border-border bg-card/60 text-foreground";
+                  return (
+                    <div
+                      key={c}
+                      role="gridcell"
+                      data-state={state ?? (letter ? "typed" : "empty")}
+                      aria-label={
+                        letter ? `${letter.toUpperCase()}${state ? `, ${state}` : ""}` : "empty"
+                      }
+                      className={`flex h-[min(15cqw,calc((100cqh-30px)/6),4rem)] w-[min(15cqw,calc((100cqh-30px)/6),4rem)] items-center justify-center border-[3px] font-pixel text-base uppercase sm:text-xl ${look} ${
+                        state && justRevealed ? "wg-flip" : ""
+                      }`}
+                      style={state && justRevealed ? { animationDelay: `${c * 110}ms` } : undefined}
+                    >
+                      {letter}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       <div className="flex min-h-11 flex-wrap items-center justify-center gap-3">
         <p
           role="status"
           className={`font-term text-2xl leading-none ${
-            status === "won" ? "text-neon-green" : status === "lost" ? "text-neon-red" : "text-neon-yellow"
+            status === "won"
+              ? "text-neon-green"
+              : status === "lost"
+                ? "text-neon-red"
+                : "text-neon-yellow"
           }`}
         >
           {message}
@@ -199,12 +220,7 @@ export default function WordGuess({ game, score, setScore }: GameProps) {
           </div>
         ))}
       </div>
-
-      <p className="max-w-sm text-center text-xs text-muted-foreground">
-        Guess the 5-letter word in 6 tries. Green is the right spot, yellow is in the word but
-        somewhere else. Fewer tries score more, and wins add up until you miss a word.
-      </p>
-    </div>
+    </GamePanel>
   );
 }
 

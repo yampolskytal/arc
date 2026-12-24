@@ -1,3 +1,4 @@
+import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { LevelPicker } from "./shared/LevelPicker";
 import { capturePointer } from "./shared/pointer";
@@ -199,6 +200,7 @@ export default function BrickBlaster({ game: meta, setScore }: GameProps) {
   };
 
   const startAt = (level: number, play: boolean) => {
+    keyboard.current?.release?.();
     startLevel.current = level;
     const game = newGame(level);
     if (play) game.phase = "playing";
@@ -207,17 +209,19 @@ export default function BrickBlaster({ game: meta, setScore }: GameProps) {
   };
 
   const hold = (side: "left" | "right", down: boolean) => {
+    if (gameRef.current?.phase === "over") return;
     keys.current[side] = down;
     if (down) begin();
   };
 
   const drag = (event: PointerEvent<HTMLCanvasElement>) => {
     const game = gameRef.current;
-    if (!game) return;
+    if (!game || game.phase === "over") return;
     const box = event.currentTarget.getBoundingClientRect();
     game.world.paddleX = clampPaddle(((event.clientX - box.left) / box.width) * W);
   };
 
+  const keyboard = useRef<Controls | null>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
@@ -237,7 +241,8 @@ export default function BrickBlaster({ game: meta, setScore }: GameProps) {
       const { world } = game;
 
       const move = (keys.current.right ? 1 : 0) - (keys.current.left ? 1 : 0);
-      if (move !== 0) world.paddleX = clampPaddle(world.paddleX + move * KEY_SPEED * dt);
+      if (game.phase !== "over" && move !== 0)
+        world.paddleX = clampPaddle(world.paddleX + move * KEY_SPEED * dt);
 
       if (game.phase === "playing") {
         if (world.stuck) {
@@ -272,7 +277,7 @@ export default function BrickBlaster({ game: meta, setScore }: GameProps) {
           game.serve = SERVE_DELAY;
           game.phase = "playing";
         }
-      } else {
+      } else if (game.phase === "ready") {
         step(world, 0);
       }
 
@@ -287,8 +292,6 @@ export default function BrickBlaster({ game: meta, setScore }: GameProps) {
     frame = requestAnimationFrame(tick);
 
     const onKey = (event: KeyboardEvent) => {
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
       const down = event.type === "keydown";
       const key = event.key.toLowerCase();
       if (key === "arrowleft" || key === "a") keys.current.left = down;
@@ -301,21 +304,29 @@ export default function BrickBlaster({ game: meta, setScore }: GameProps) {
       }
     };
     const release = () => {
+      dragging.current = false;
       keys.current = { left: false, right: false };
     };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("keyup", onKey);
-    window.addEventListener("blur", release);
+    keyboard.current = { down: onKey, up: onKey, release: release };
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("keyup", onKey);
-      window.removeEventListener("blur", release);
+      keyboard.current = null;
     };
   }, [setScore]);
 
   return (
-    <div
+    <GamePanel
+      instructions={
+        <p className="max-w-sm text-center text-xs text-muted-foreground">
+          Bounce the ball off your paddle. It only breaks bricks of its own colour; hit a dark paint
+          brick to change colour. Catch the ball near the paddle's edge to send it off at an angle.
+          Use − and + to jump to any level.
+        </p>
+      }
+      controls={keyboard}
+      bindings="Move ← → · Level −/+"
+      phase={hud.phase === "clear" ? "playing" : hud.phase}
+      enter={() => startAt(startLevel.current, true)}
       className="pixel-panel flex w-full flex-1 flex-col items-center gap-3 px-2 py-4 sm:px-6"
       style={{ borderColor: `var(--neon-${meta.color})` }}
     >
@@ -326,70 +337,77 @@ export default function BrickBlaster({ game: meta, setScore }: GameProps) {
           onPick={(level) => startAt(level - 1, false)}
           testId="blaster-level"
         />
-        <span className="text-neon-red" aria-label={`${hud.lives} lives`} data-testid="blaster-lives">
+        <span
+          className="text-neon-red"
+          aria-label={`${hud.lives} lives`}
+          data-testid="blaster-lives"
+        >
           {"♥".repeat(Math.max(0, hud.lives)) || "-"}
         </span>
         <span className="text-neon-yellow">BONUS {hud.bonus}</span>
       </div>
 
-      <div className="relative" style={{ width: `min(100%, calc(48dvh * ${W} / ${H}))` }}>
-        <canvas
-          ref={canvasRef}
-          width={W}
-          height={H}
-          aria-label={`Brick Blaster playfield. Your ball is ${COLOR_NAME[hud.color]}.`}
-          className="block h-auto w-full touch-none border-[3px] border-border select-none"
-          style={{ imageRendering: "pixelated", aspectRatio: `${W} / ${H}` }}
-          onPointerDown={(event) => {
-            capturePointer(event);
-            dragging.current = true;
-            drag(event);
-            begin();
-          }}
-          onPointerMove={(event) => {
-            if (dragging.current) drag(event);
-          }}
-          onPointerUp={() => {
-            dragging.current = false;
-          }}
-          onPointerCancel={() => {
-            dragging.current = false;
-          }}
-        />
-        {hud.phase !== "playing" && (
-          <div
-            role="status"
-            className={`absolute inset-x-0 top-[55%] flex flex-col items-center gap-3 px-2 text-center ${
-              hud.phase === "over" ? "" : "pointer-events-none"
-            }`}
-          >
-            {hud.phase === "ready" && (
-              <p className="bg-ink/85 px-2 font-term text-lg leading-tight text-neon-yellow sm:text-xl">
-                Level {hud.level}: slide your finger to start
-              </p>
-            )}
-            {hud.phase === "clear" && (
-              <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
-                LEVEL CLEAR!
-              </p>
-            )}
-            {hud.phase === "over" && (
-              <>
-                <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
-                  GAME OVER
+      <div className="game-stage">
+        <div className="relative" style={{ width: `min(100%, calc(100cqh * ${W} / ${H}))` }}>
+          <canvas
+            ref={canvasRef}
+            width={W}
+            height={H}
+            aria-label={`Brick Blaster playfield. Your ball is ${COLOR_NAME[hud.color]}.`}
+            className="block h-auto w-full touch-none border-[3px] border-border select-none"
+            style={{ imageRendering: "pixelated", aspectRatio: `${W} / ${H}` }}
+            onPointerDown={(event) => {
+              if (gameRef.current?.phase === "over") return;
+              capturePointer(event);
+              dragging.current = true;
+              drag(event);
+              begin();
+            }}
+            onPointerMove={(event) => {
+              if (dragging.current) drag(event);
+            }}
+            onPointerUp={() => {
+              dragging.current = false;
+            }}
+            onPointerCancel={() => {
+              dragging.current = false;
+            }}
+          />
+          {hud.phase !== "playing" && (
+            <div
+              role="status"
+              className={`absolute inset-x-0 top-[55%] flex flex-col items-center gap-3 px-2 text-center ${
+                hud.phase === "over" ? "" : "pointer-events-none"
+              }`}
+            >
+              {hud.phase === "ready" && (
+                <p className="bg-ink/85 px-2 font-term text-lg leading-tight text-neon-yellow sm:text-xl">
+                  Level {hud.level}: slide your finger to start
                 </p>
-                <button
-                  type="button"
-                  onClick={() => startAt(startLevel.current, true)}
-                  className="pixel-btn"
-                  style={{ ["--btn" as string]: "var(--neon-green)" }}
-                >
-                  Play again
-                </button>
-              </>
-            )}
-          </div>
-        )}
+              )}
+              {hud.phase === "clear" && (
+                <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
+                  LEVEL CLEAR!
+                </p>
+              )}
+              {hud.phase === "over" && (
+                <>
+                  <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
+                    GAME OVER
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => startAt(startLevel.current, true)}
+                    className="pixel-btn"
+                    style={{ ["--btn" as string]: "var(--neon-green)" }}
+                  >
+                    Play again
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="grid w-full max-w-sm grid-cols-2 gap-3">
@@ -412,12 +430,6 @@ export default function BrickBlaster({ game: meta, setScore }: GameProps) {
           </button>
         ))}
       </div>
-
-      <p className="max-w-sm text-center text-xs text-muted-foreground">
-        Bounce the ball off your paddle. It only breaks bricks of its own colour; hit a dark paint
-        brick to change colour. Catch the ball near the paddle's edge to send it off at an angle.
-        Use − and + to jump to any level.
-      </p>
-    </div>
+    </GamePanel>
   );
 }

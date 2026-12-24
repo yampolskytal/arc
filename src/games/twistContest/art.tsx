@@ -1,35 +1,76 @@
+import { memo, useEffect, useRef, useState } from "react";
 import { PixelIcon } from "../shared/PixelIcon";
+import { dancer, scenery } from "./pixels";
+import type { Pose } from "./engine";
+import "./diner.css";
 
-// Original dancers: June in a cyan bowling shirt, Kit in a coral swing outfit.
-const JUNE = [
-  "....nnnn....", "...nnnnnn...", "...nyyyyn...", "...yyyyky...", "....yyyy....",
-  ".....yy.....", "...cccccc...", "..yccwwccy..", ".yyccccccyy.", "yy.cccccc.yy",
-  "...cccccc...", "....bbbb....", "...bb..bb...", "..bb....bb..", ".ww......ww.",
-];
-const KIT = [
-  "....rrrr....", "...rrrrrr...", "...ryyyyr...", "...yyyyky...", "....yyyy....",
-  ".....yy.....", "...pppppp...", "..yppwwppy..", ".yyppppppyy.", "yy.pppppp.yy",
-  "..pppppppp..", "...pppppp...", "....y..y....", "...yy..yy...", "..ww....ww..",
-];
-export function Diner({ dancing = false }: { dancing?: boolean }) {
-  return (
-    <div className="twist-diner relative h-24 overflow-hidden border-2 border-neon-red sm:h-40" role="img" aria-label="June and Kit twisting face to face on a checkerboard diner floor">
-      <div className="absolute inset-x-0 top-2 text-center font-term text-xl text-neon-pink" style={{ textShadow: "0 0 8px var(--neon-red)" }}>THE CHERRY SPIN · EST. 1956</div>
-      <div className="twist-booth absolute left-3 top-10 h-7 w-1/4" />
-      <div className="twist-booth absolute right-3 top-10 h-7 w-1/4" />
-      <div className="twist-floor absolute inset-x-0 bottom-0 h-14 sm:h-20" />
-      <div className={`absolute bottom-2 left-[30%] ${dancing ? "twist-dance" : ""}`}>
-        <PixelIcon grid={JUNE} className="h-20 w-16 sm:h-24 sm:w-20" />
+export const Diner = memo(
+  function Diner({ one, two }: { one: Pose; two: Pose }) {
+    const scene = useRef<HTMLCanvasElement>(null);
+    const figures = useRef<HTMLCanvasElement>(null);
+    const [dimensions, resize] = useState({ width: 112, height: 70 });
+    useEffect(() => {
+      const canvas = scene.current;
+      if (!canvas || typeof ResizeObserver === "undefined") return;
+      const observer = new ResizeObserver(() => {
+        const { clientWidth: w, clientHeight: h } = canvas;
+        if (!w || !h) return;
+        const sideways = window.matchMedia(
+          "(orientation:landscape) and (max-height:560px)",
+        ).matches;
+        const scale = Math.min(w / (sideways ? 232 : 102), h / 70);
+        resize({ width: Math.round(w / scale), height: Math.round(h / scale) });
+      });
+      observer.observe(canvas);
+      return () => observer.disconnect();
+    }, []);
+    useEffect(() => {
+      const ctx = scene.current?.getContext("2d");
+      if (ctx) scenery(ctx);
+    }, [dimensions]);
+    useEffect(() => {
+      const ctx = figures.current?.getContext("2d");
+      if (!ctx) return;
+      ctx.clearRect(0, 0, dimensions.width, dimensions.height);
+      dancer(ctx, 0, one);
+      dancer(ctx, 1, two);
+    }, [dimensions, one, two]);
+    return (
+      <div
+        className="twist-stage"
+        role="img"
+        aria-label="Twist contest. Player one on the left, player two on the right."
+      >
+        <canvas ref={scene} {...dimensions} />
+        <canvas ref={figures} {...dimensions} />
       </div>
-      <div className={`absolute bottom-2 right-[30%] ${dancing ? "twist-dance twist-partner" : ""}`} style={{ transform: "scaleX(-1)" }}>
-        <PixelIcon grid={KIT} className="h-20 w-16 sm:h-24 sm:w-20" />
-      </div>
-    </div>
-  );
-}
+    );
+  },
+  (a, b) =>
+    a.one.step === b.one.step &&
+    a.one.reach === b.one.reach &&
+    a.two.step === b.two.step &&
+    a.two.reach === b.two.reach,
+);
+
 export function GoldenTrophy() {
-  return <PixelIcon className="h-16 w-16" title="Golden Trophy" grid={[
-    "..yyyyyyyy..", "yyywwyyyyyyy", "y.yyyyyyyy.y", "y.yyyyyyyy.y", "yyyoyyyyoyyy",
-    "..oyyyyyyo..", "...oyyyyo...", ".....yy.....", ".....yy.....", "....yyyy....", "..oooooooo..",
-  ]} />;
+  return (
+    <PixelIcon
+      className="h-16 w-16"
+      title="Golden Trophy"
+      grid={[
+        "..yyyyyyyy..",
+        "yyywwyyyyyyy",
+        "y.yyyyyyyy.y",
+        "y.yyyyyyyy.y",
+        "yyyoyyyyoyyy",
+        "..oyyyyyyo..",
+        "...oyyyyo...",
+        ".....yy.....",
+        ".....yy.....",
+        "....yyyy....",
+        "..oooooooo..",
+      ]}
+    />
+  );
 }

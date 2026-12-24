@@ -1,3 +1,6 @@
+import { cameraTop, viewHeight } from "./donkeyKong/camera";
+import { MAN, CHAIR, COSTUME } from "./shared/sprites";
+import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState } from "react";
 import { LevelPicker } from "./shared/LevelPicker";
 import { capturePointer } from "./shared/pointer";
@@ -22,33 +25,7 @@ type Phase = "ready" | EnginePhase;
 /** Highest level the player can jump straight to. */
 const MAX_START_LEVEL = 8;
 
-const HERO = [
-  "..hhhh..",
-  ".hhhhhh.",
-  "..ssks..",
-  ".ssssss.",
-  "..ssss..",
-  ".wwwwww.",
-  "wwwwwwww",
-  "s.wwww.s",
-  "..bbbb..",
-  "..b..b..",
-  ".bb..bb.",
-  ".hh..hh.",
-];
-const HERO_STEP = [...HERO.slice(0, 9), ".bb..b..", ".b...bb.", ".hh...hh"];
-
-// Wooden backrest, seat and four distinct legs; the whole chair tumbles.
-const CHAIR = [
-  ".tttttt.",
-  ".t....t.",
-  ".tttttt.",
-  ".t....t.",
-  "tttttttt",
-  "t.t..t.t",
-  "t.t..t.t",
-  "t.t..t.t",
-];
+const HERO_STEP = [...MAN.slice(0, 11), ".jj...jj..", ".jj....jj.", ".ww....ww."];
 
 const KONG = [
   ".....oooooo.....",
@@ -70,11 +47,11 @@ const KONG = [
 ];
 
 const PRINCESS = [
-  "..yyyy..",
-  ".yyyyyy.",
-  ".ywkwky.",
-  ".ywwwwy.",
-  "y.wwww.y",
+  "..zzzz..",
+  ".zzzzzz.",
+  ".zwkwkz.",
+  ".zwwwwz.",
+  "z.wwww.z",
   "..pppp..",
   ".pppppp.",
   "w.pppp.w",
@@ -85,6 +62,8 @@ const PRINCESS = [
 ];
 
 interface Palette {
+  z: string;
+  j: string;
   s: string;
   h: string;
   t: string;
@@ -102,10 +81,8 @@ function readPalette(): Palette {
   const css = getComputedStyle(document.documentElement);
   const token = (name: string) => css.getPropertyValue(name).trim();
   return {
-    s: "#e5b68b",
-    h: "#423b37",
-    t: "#ba8151",
-    r: token("--neon-red"),
+    ...COSTUME,
+    z: "#101016",
     b: token("--neon-blue"),
     y: token("--neon-yellow"),
     o: token("--neon-orange"),
@@ -183,11 +160,7 @@ function draw(
   sprite(ctx, KONG, 6, surfaceY(KONG_FLOOR, 14) - KONG.length - lift, p);
 
   for (const b of state.barrels) {
-    ctx.save();
-    ctx.translate(Math.round(b.x), Math.round(b.y) - 4);
-    ctx.rotate((Math.floor((b.x + b.y) / 10) % 4) * Math.PI / 2);
-    sprite(ctx, CHAIR, -4, -4, p);
-    ctx.restore();
+    sprite(ctx, CHAIR, Math.round(b.x) - 5, Math.round(b.y) - CHAIR.length, p);
   }
 
   const hero = state.player;
@@ -196,9 +169,9 @@ function draw(
     const stepping = hero.mode !== "jump" && Math.floor(hero.walked / 5) % 2 === 1;
     sprite(
       ctx,
-      stepping ? HERO_STEP : HERO,
-      Math.round(hero.x) - 4,
-      Math.round(hero.y) - HERO.length,
+      stepping ? HERO_STEP : MAN,
+      Math.round(hero.x) - 5,
+      Math.round(hero.y) - MAN.length,
       p,
       hero.face < 0,
     );
@@ -232,7 +205,7 @@ const PAD: readonly { hold: Hold; label: string; text: string }[] = [
   { hold: "down", label: "Climb down", text: "▼" },
 ];
 
-/** Donkey Kong: climb the girders, jump the tumbling chairs and reach the top. */
+/** Chair Hopper: climb the girders, jump the sliding chairs and reach the top. */
 export default function DonkeyKong({ game: meta, setScore }: GameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<State | null>(null);
@@ -244,6 +217,7 @@ export default function DonkeyKong({ game: meta, setScore }: GameProps) {
   const [hud, setHud] = useState<Hud>({ level: 1, lives: 3, bonus: 3000, phase: "ready" });
 
   const startAt = (level: number, play: boolean) => {
+    keyboard.current?.release?.();
     startLevel.current = level;
     stateRef.current = createState(level);
     started.current = play;
@@ -251,15 +225,30 @@ export default function DonkeyKong({ game: meta, setScore }: GameProps) {
   };
 
   const hold = (key: Hold, down: boolean) => {
+    if (stateRef.current?.phase === "over") return;
     held.current[key] = down;
     if (down) started.current = true;
   };
 
   const pressJump = () => {
+    if (stateRef.current?.phase === "over") return;
     jump.current = true;
     started.current = true;
   };
 
+  const viewport = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(H);
+  useEffect(() => {
+    const field = viewport.current;
+    if (!field || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      setVisible(viewHeight(field.clientWidth, field.clientHeight));
+    });
+    observer.observe(field);
+    return () => observer.disconnect();
+  }, []);
+
+  const keyboard = useRef<Controls | null>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
@@ -270,6 +259,8 @@ export default function DonkeyKong({ game: meta, setScore }: GameProps) {
     let last = performance.now();
     let frame = 0;
     let shown = "";
+    let top = 0;
+    let previousHeight = 0;
     let sentScore = 0;
 
     const tick = (now: number) => {
@@ -298,6 +289,12 @@ export default function DonkeyKong({ game: meta, setScore }: GameProps) {
         setScore(state.score);
       }
 
+      // Follow the climb without bobbing on every jump.
+      if (state.player.mode !== "jump" || canvas.height !== previousHeight) {
+        top = cameraTop(state.player.y, canvas.height);
+        previousHeight = canvas.height;
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, -top);
       draw(ctx, stage, state, palette, now);
       const phase: Phase = !started.current ? "ready" : state.phase;
       const key = `${state.level}|${state.lives}|${state.bonus}|${phase}`;
@@ -309,15 +306,8 @@ export default function DonkeyKong({ game: meta, setScore }: GameProps) {
     frame = requestAnimationFrame(tick);
 
     const onKey = (event: KeyboardEvent) => {
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
       const down = event.type === "keydown";
       if (event.key === " ") {
-        if (target?.tagName === "BUTTON") {
-          // Space belongs to the game while playing, not to the last button tapped.
-          if (stateRef.current?.phase === "over") return;
-          target.blur();
-        }
         event.preventDefault();
         if (down && !event.repeat) {
           jump.current = true;
@@ -332,21 +322,29 @@ export default function DonkeyKong({ game: meta, setScore }: GameProps) {
       if (down) started.current = true;
     };
     const release = () => {
+      jump.current = false;
       held.current = { left: false, right: false, up: false, down: false };
     };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("keyup", onKey);
-    window.addEventListener("blur", release);
+    keyboard.current = { down: onKey, up: onKey, release: release };
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("keyup", onKey);
-      window.removeEventListener("blur", release);
+      keyboard.current = null;
     };
   }, [setScore]);
 
   return (
-    <div
+    <GamePanel
+      instructions={
+        <p className="max-w-sm text-center text-xs text-muted-foreground">
+          Climb the ladders to reach the top before the bonus runs down. Jump a wooden chair for
+          100. Hold ▲ next to a ladder to climb; tap JUMP or the playfield to jump. Keys: arrows or
+          WASD, space to jump. Use − and + to jump to a harder level.
+        </p>
+      }
+      controls={keyboard}
+      bindings="Move ← → · Climb ↑ ↓ · Jump SPACE · Level −/+"
+      phase={hud.phase === "clear" ? "playing" : hud.phase}
+      enter={() => startAt(startLevel.current, true)}
       className="pixel-panel flex w-full flex-1 flex-col items-center gap-3 px-2 py-4 sm:px-6"
       style={{ borderColor: `var(--neon-${meta.color})` }}
     >
@@ -365,50 +363,52 @@ export default function DonkeyKong({ game: meta, setScore }: GameProps) {
         </span>
       </div>
 
-      <div className="relative" style={{ width: `min(100%, calc(46dvh * ${W} / ${H}))` }}>
-        <canvas
-          ref={canvasRef}
-          width={W}
-          height={H}
-          aria-label="Donkey Kong stage. Climb to the top."
-          className="block h-auto w-full touch-none border-[3px] border-border select-none"
-          style={{ imageRendering: "pixelated", aspectRatio: `${W} / ${H}` }}
-          onPointerDown={pressJump}
-        />
-        {hud.phase !== "playing" && hud.phase !== "dying" && (
-          <div
-            role="status"
-            className={`absolute inset-x-0 top-[42%] flex flex-col items-center gap-3 px-2 text-center ${
-              hud.phase === "over" ? "" : "pointer-events-none"
-            }`}
-          >
-            {hud.phase === "ready" && (
-              <p className="bg-ink/85 px-2 font-term text-lg leading-tight text-neon-yellow sm:text-xl">
-                Press a button to start
-              </p>
-            )}
-            {hud.phase === "clear" && (
-              <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
-                YOU MADE IT!
-              </p>
-            )}
-            {hud.phase === "over" && (
-              <>
-                <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
-                  GAME OVER
+      <div ref={viewport} className="game-stage">
+        <div className="relative" style={{ width: `min(100%, calc(100cqh * ${W} / ${visible}))` }}>
+          <canvas
+            ref={canvasRef}
+            width={W}
+            height={visible}
+            aria-label="Chair Hopper stage. Climb to the top."
+            className="block h-auto w-full touch-none border-[3px] border-border select-none"
+            style={{ imageRendering: "pixelated", aspectRatio: `${W} / ${visible}` }}
+            onPointerDown={pressJump}
+          />
+          {hud.phase !== "playing" && hud.phase !== "dying" && (
+            <div
+              role="status"
+              className={`absolute inset-x-0 top-[42%] flex flex-col items-center gap-3 px-2 text-center ${
+                hud.phase === "over" ? "" : "pointer-events-none"
+              }`}
+            >
+              {hud.phase === "ready" && (
+                <p className="bg-ink/85 px-2 font-term text-lg leading-tight text-neon-yellow sm:text-xl">
+                  Climb ↑ · Jump SPACE
                 </p>
-                <button
-                  type="button"
-                  onClick={() => startAt(startLevel.current, true)}
-                  className="pixel-btn"
-                  style={{ ["--btn" as string]: "var(--neon-green)" }}
-                >
-                  Play again
-                </button>
-              </>
-            )}
-          </div>
-        )}
+              )}
+              {hud.phase === "clear" && (
+                <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
+                  YOU MADE IT!
+                </p>
+              )}
+              {hud.phase === "over" && (
+                <>
+                  <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
+                    GAME OVER
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => startAt(startLevel.current, true)}
+                    className="pixel-btn"
+                    style={{ ["--btn" as string]: "var(--neon-green)" }}
+                  >
+                    Play again
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="grid w-full max-w-sm grid-cols-[1fr_1fr_1fr_1fr_1.5fr] gap-2">
@@ -441,12 +441,6 @@ export default function DonkeyKong({ game: meta, setScore }: GameProps) {
           JUMP
         </button>
       </div>
-
-      <p className="max-w-sm text-center text-xs text-muted-foreground">
-        Climb the ladders to reach the top before the bonus runs down. Jump a wooden chair for 100. Hold ▲
-        next to a ladder to climb; tap JUMP or the playfield to jump. Keys: arrows or WASD, space to
-        jump. Use − and + to jump to a harder level.
-      </p>
-    </div>
+    </GamePanel>
   );
 }

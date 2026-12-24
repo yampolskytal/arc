@@ -1,17 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import dinerCover from "@/games/twistContest/cover.png";
 import { PixelIcon } from "@/games/shared/PixelIcon";
 import { useAllHighScores } from "@/games/highScore";
-import { CATEGORIES, GAMES, isCategory } from "@/games/registry";
-import type { Category } from "@/games/types";
+import { CATEGORIES, GAMES, isCategory, filterGames, type GameFilter } from "@/games/registry";
 
 const GAME_IDS = GAMES.map((g) => g.id);
 
 // The home route ships no og:image, so serve-time hosting can inject the
 // project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  validateSearch: (search: Record<string, unknown>): { cat?: Category } => {
+  validateSearch: (search: Record<string, unknown>): { cat?: GameFilter } => {
     const cat = search["cat"];
-    return isCategory(cat) ? { cat } : {};
+    return cat === "2p" || isCategory(cat) ? { cat } : {};
   },
   head: () => ({
     meta: [
@@ -33,7 +33,8 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-const FILTER_TONES: Record<"all" | Category, string> = {
+const FILTER_TONES: Record<"all" | GameFilter, string> = {
+  "2p": "var(--neon-pink)",
   all: "var(--neon-cyan)",
   action: "var(--neon-red)",
   puzzle: "var(--neon-green)",
@@ -43,10 +44,11 @@ const FILTER_TONES: Record<"all" | Category, string> = {
 function Index() {
   const { cat } = Route.useSearch();
   const highScores = useAllHighScores(GAME_IDS);
-  const games = cat ? GAMES.filter((g) => g.category === cat) : GAMES;
-  const filters: { id: "all" | Category; label: string }[] = [
+  const games = filterGames(cat);
+  const filters: { id: "all" | GameFilter; label: string }[] = [
     { id: "all", label: "All" },
     ...CATEGORIES,
+    { id: "2p", label: "2 Players" },
   ];
 
   return (
@@ -65,6 +67,7 @@ function Index() {
               <Link
                 key={f.id}
                 to="/"
+                activeOptions={{ exact: true }}
                 search={f.id === "all" ? {} : { cat: f.id }}
                 className="pixel-btn"
                 data-active={active}
@@ -101,7 +104,16 @@ function Index() {
                     </span>
                   )}
                   <span className="flex min-h-0 flex-1 items-center justify-center p-[14%] pb-[6%]">
-                    <PixelIcon grid={game.icon} className="tile-icon h-full w-full" />
+                    {game.id === "twist-contest" ? (
+                      <img
+                        src={dinerCover}
+                        alt=""
+                        className="tile-icon h-full w-full object-contain"
+                        style={{ imageRendering: "pixelated" }}
+                      />
+                    ) : (
+                      <PixelIcon grid={game.icon} className="tile-icon h-full w-full" />
+                    )}
                   </span>
                   <span className="block truncate bg-ink/75 px-1 py-0.5 text-center font-term text-base leading-tight text-foreground sm:text-xl">
                     {game.title}

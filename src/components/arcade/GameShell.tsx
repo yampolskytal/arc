@@ -48,7 +48,8 @@ export function GameShell({ game }: { game: GameMeta }) {
   const setScore = useCallback(
     (next: number) => {
       setScoreState(next);
-      if (submit(next, playerRef.current)) setHoldsRecord(true);
+      if (next === 0) setHoldsRecord(false);
+      else if (submit(next, playerRef.current)) setHoldsRecord(true);
     },
     [submit],
   );
@@ -67,15 +68,22 @@ export function GameShell({ game }: { game: GameMeta }) {
   const needsName = holdsRecord && player.trim() === "";
 
   return (
-    <div className={`mx-auto flex min-h-dvh w-full flex-col gap-4 px-3 py-4 sm:px-6 sm:py-6 ${game.id === "road-hopper" ? "road-shell max-w-4xl" : "max-w-3xl"}`}>
+    <div
+      data-game={game.id}
+      className={`cabinet mx-auto flex min-h-dvh w-full flex-col gap-4 px-3 py-4 sm:px-6 sm:py-6 ${game.id === "road-hopper" ? "road-shell max-w-4xl" : "max-w-3xl"}`}
+    >
       <header className="flex flex-col gap-3">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <Link to="/" className="pixel-btn justify-self-start">
-            <span className="font-sans text-lg font-bold leading-none">←</span> Back to Arcade
+            <span className="font-sans text-lg font-bold leading-none">←</span> Back
+            <span className="hidden sm:inline"> to Arcade</span>
           </Link>
           <button
             type="button"
-            onClick={restart}
+            onClick={(event) => {
+              event.currentTarget.blur();
+              restart();
+            }}
             className="pixel-btn shrink-0"
             style={{ ["--btn" as string]: "var(--neon-pink)" }}
           >
@@ -92,6 +100,14 @@ export function GameShell({ game }: { game: GameMeta }) {
             }}
           >
             {game.title}
+            <button
+              type="button"
+              className="help-key"
+              aria-label="How to play (?)"
+              onClick={() => document.querySelector<HTMLDialogElement>("#how-to-play")?.showModal()}
+            >
+              ?
+            </button>
           </h1>
           <Stat label="SCORE" value={score} tone="text-foreground" />
           <Stat
@@ -121,7 +137,10 @@ export function GameShell({ game }: { game: GameMeta }) {
               }`}
             />
             {holdsRecord && (
-              <span className="font-pixel text-[9px] leading-relaxed text-neon-yellow" role="status">
+              <span
+                className="font-pixel text-[9px] leading-relaxed text-neon-yellow"
+                role="status"
+              >
                 <span className="blink">★</span> NEW HIGH SCORE!
                 {needsName ? " TYPE YOUR NAME" : ""}
               </span>
@@ -130,7 +149,7 @@ export function GameShell({ game }: { game: GameMeta }) {
         </div>
       </header>
 
-      <main className="flex flex-1 flex-col">
+      <main className="flex min-h-0 flex-1 flex-col">
         <Suspense
           fallback={
             <div className="pixel-panel flex flex-1 items-center justify-center">

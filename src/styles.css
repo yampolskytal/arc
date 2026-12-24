@@ -266,24 +266,76 @@
   96% { opacity: 0.9; }
 }
 
+/* A chrome-trimmed diner with two alternating poses on each beat. */
 .twist-diner {
-  background: linear-gradient(var(--card) 0 50%, var(--secondary) 50% 100%);
+  position: relative;
+  container-type: size;
+  overflow: hidden;
+  border: 2px solid #ff5454;
+  background: radial-gradient(ellipse at 50% 0, #ffc26d77, transparent 70%),
+    linear-gradient(#391323 8%, #8f2940 9% 12%, #321b34 13% 48%, #ffe1af 49% 52%, #901733 53%);
 }
 .twist-floor {
-  background: conic-gradient(var(--px-white) 25%, var(--ink) 0 50%, var(--px-white) 0 75%, var(--ink) 0) 0 0 / 24px 24px;
+  position:absolute;
+  inset: 56% -20% -20%;
+  background: conic-gradient(#fff5dc 25%, #100e19 0 50%, #fff5dc 0 75%, #100e19 0) 0 0 / 12% 50%;
+  transform: perspective(95cqh) rotateX(42deg);
+  transform-origin: top;
 }
 .twist-booth {
-  background: var(--neon-red);
-  border: 3px solid var(--neon-pink);
-  box-shadow: 0 0 12px color-mix(in oklab, var(--neon-red) 55%, transparent), inset 0 -6px 0 color-mix(in oklab, var(--ink) 40%, transparent);
+  position: absolute;
+  top: 28%;
+  width: 23%;
+  height: 32%;
+  border: 2px solid #ffd0a1;
+  border-radius: 12px 12px 0 0;
+  background: repeating-linear-gradient(90deg,#d11432 0 8%,#950925 8% 10%);
+  box-shadow: inset 0 -7cqh #830722, inset 0 -9cqh #ff5962;
 }
+.twist-booth::before {
+  content: "";
+  position: absolute;
+  left: 34%;
+  bottom: 114%;
+  width: 32%;
+  height: 30%;
+  border-radius: 100% 100% 0 0;
+  background: #ffe198;
+  box-shadow: 0 4px 16px 5px #ff9933;
+}
+.diner-sign {
+  position:absolute;
+  width:100%;
+  text-align:center;
+  top: 3%;
+  font: min(15cqh, 5cqw) / 1 var(--font-term);
+  color: #fff3bd;
+  text-shadow: 0 0 5px red, 2px 2px #99082b;
+}
+.dancer {
+  position: absolute;
+  bottom: 4%;
+  height: min(76cqh, 38cqw);
+  aspect-ratio: 1;
+  left: 36%;
+  translate: -50%;
+  transform-origin: center bottom;
+  filter: drop-shadow(2px 2px 0 #200e22);
+}
+.dancer.partner { left: 64%; scale: -1 1; animation-delay: -300ms; }
+.dancer svg { position:absolute; inset:0; width:100%; height:100%; }
+.dancer svg + svg { visibility:hidden; }
 @keyframes twist-dance {
-  0%, 100% { rotate: -8deg; translate: -3px 0; }
-  50% { rotate: 8deg; translate: 3px -3px; }
+  0%,100% { rotate: -9deg; }
+  50% { rotate: 9deg; bottom: 8%; }
 }
-.twist-dance { animation: twist-dance 600ms steps(2) infinite; transform-origin: bottom center; }
-.twist-partner { animation-delay: -300ms; }
-
+@keyframes twist-pose { 0%,49% {visibility:visible} 50%,100% {visibility:hidden} }
+@media (prefers-reduced-motion:no-preference) {
+  .dancing .dancer { animation: twist-dance 720ms steps(3) infinite; }
+  .dancing .partner { animation-delay:-360ms; }
+  .dancing svg { animation: twist-pose 720ms steps(1) infinite; }
+  .dancing svg + svg { animation-direction: reverse; }
+}
 /* Pixel Mines: worn quarantine tape and small, stylised blood spatters. */
 .outbreak-frame {
   position: relative;
@@ -352,7 +404,6 @@
   .wg-flip,
   .wg-shake,
   .outbreak-pop,
-  .twist-dance,
   .arcade-tile:hover .tile-icon,
   .arcade-tile:focus-visible .tile-icon {
     animation: none;
@@ -363,19 +414,183 @@
   }
 }
 
-/* Road Hopper: enlarge pixels, not the empty panel; compact screens keep controls beside the world. */
-.road-shell { min-height: 0; }
-.road-play { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
-.road-field { width: 100%; max-width: 720px; }
-.road-controls { width: min(100%, 240px); }
-@media (max-height: 600px) and (min-width: 600px) {
-  .road-shell { padding-block: 8px; gap: 8px; }
-  .road-shell > header { gap: 6px; }
-  .road-play { display: grid; grid-template-columns: minmax(0, 1fr) 210px; align-items: center; gap: 12px; }
-  .road-field { max-width: min(510px, calc((100dvh - 64px) * 1.125)); justify-self: center; }
-  .road-controls { width: 100%; }
+/* The stage receives the space left after the actual HUD and controls wrap. */
+.cabinet {
+  height: 100dvh;
+  min-height: 0;
+  gap: 6px;
+  padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+    max(9px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
 }
+.cabinet > header {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.cabinet header > div:first-child { display: contents; }
+.cabinet header > div:first-child button { grid-column: 3; grid-row: 1; }
+.cabinet header > div:nth-child(2) { grid-row: 1; grid-column: 2; gap: 6px; }
+.cabinet header > div:last-child { grid-column: 1/-1; gap: 6px; }
+.cabinet header .pixel-panel { padding: 2px 6px; border-width: 1px; box-shadow: none; }
+.cabinet header .font-term { font-size: 18px; }
+.cabinet header .truncate { font-size: 14px; max-width: 68px; }
+.cabinet header input { height: 28px; width: 116px; }
+.cabinet header [role=status] { font-size: 7px; }
+.cabinet header h1 { font-size: clamp(9px,2vw,15px); text-align: center; }
+.cabinet .pixel-btn { padding: 5px 8px; min-height: 32px; font-size: 9px; }
+.cabinet main { container-type: size; }
+.cabinet main > .pixel-panel {
+  position: relative;
+  min-height: 0;
+  padding: 6px;
+  gap: clamp(4px,1dvh,10px);
+  justify-content: center;
+  outline: none;
+}
+.cabinet main > .pixel-panel > * { flex-shrink: 0; }
+.help-key {
+  min-width: 28px;
+  height: 28px;
+  margin-left: 4px;
+  color: var(--neon-cyan);
+  font-size: 11px;
+  border: 1px solid currentColor;
+  vertical-align: middle;
+  cursor:pointer;
+}
+.cabinet main > .pixel-panel:focus-visible { outline: 1px solid var(--neon-cyan); outline-offset: 1px; }
 
-@media (max-width: 599px) and (max-height: 700px) {
-  .road-controls { position: sticky; bottom: 8px; z-index: 2; background: var(--card); border: 2px solid var(--border); padding: 4px; }
+
+.game-stage {
+  container-type: size;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 100%;
+  grid-template-rows: 100%;
+  place-items: center;
+}
+.game-stage canvas { image-rendering: pixelated; }
+.game-stage [role=grid] button:focus-visible { outline: 3px solid var(--neon-yellow); outline-offset: -3px; }
+.game-keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 14px;
+  text-align: center;
+  font: 18px/1 var(--font-term);
+  color: var(--neon-cyan);
+}
+.game-keys strong { color: var(--neon-yellow); font-weight: normal; }
+.road-field { width: min(100%,112cqh); }
+.road-controls { width: min(100%,240px); }
+.cabinet [data-level] { gap: 3px; }
+.cabinet [data-level] span { min-width: 0; }
+.cabinet [data-level] button { padding: 0; }
+.cabinet [data-testid^="paddle-points"] { font-size: 21px; }
+.cabinet [aria-label="Matching countries"] { max-height: 32dvh; overflow-y: auto; }
+.cabinet [aria-label="Guesses"] li { height: clamp(21px,4dvh,32px); }
+.cabinet [aria-label="Guesses"] li img { max-height: 100%; }
+.cabinet [aria-label="Keyboard"] button { height: clamp(34px,6dvh,48px); }
+.cabinet [data-testid=twist-results] { position: absolute; inset-inline: 5%; top: 50%; transform: translateY(-50%); }
+.cabinet .twist-diner { flex: 1; min-height: 62px; max-height: 280px; }
+.cabinet section > div[aria-label] { height: clamp(50px,14dvh,136px); }
+.cabinet[data-game=star-defenders] h1 { color: #ffda44; letter-spacing: .08em; transform: perspective(130px) rotateX(18deg); }
+@media (max-width: 520px) {
+  .cabinet header > div:nth-child(2) { display: contents; }
+  .cabinet header h1 { grid-column: 2; grid-row: 1; font-size: 11px; }
+  .cabinet > header { grid-template-columns: auto 1fr auto auto; }
+  .cabinet header h1 { grid-column: 2/4; }
+  .cabinet header > div:first-child button { grid-column: 4; }
+  .cabinet header > div:last-child { grid-column: 1/3; grid-row: 2; }
+  .cabinet header label { display: none; }
+  .cabinet header .pixel-panel { display:flex; align-items:center; gap: 3px; flex-wrap:wrap; max-width: 80px; }
+  .cabinet header .truncate { width: 100%; }
+  .cabinet .pixel-btn { font-size: 8px; padding-inline: 5px; }
+}
+@media (max-height: 720px) {
+  .cabinet main > .pixel-panel { gap: 4px; padding: 4px; }
+  .cabinet main .pixel-btn { height: 36px; }
+  .cabinet main [data-level] button { height: 32px; }
+  .cabinet main .font-term { font-size: 17px; }
+  .cabinet .game-keys { font-size: 16px; }
+  .cabinet main .border-b { padding-bottom: 0; }
+  .cabinet section > div[aria-label] { height: 10dvh; }
+  .cabinet [data-testid=twist-results] svg { width: 34px; height: 34px; }
+}
+@media (orientation: landscape) and (max-height: 800px) {
+  .cabinet { max-width: 1040px; }
+  .cabinet main > .pixel-panel:has(.game-stage) { padding-left: 55cqw; }
+  .cabinet .game-stage { position:absolute; left: 3px; top: 4px; bottom: 4px; width: 54cqw; }
+  .cabinet[data-game=word-guess] main > .pixel-panel { padding-left: 39cqw; }
+  .cabinet[data-game=word-guess] .game-stage { width: 38cqw; }
+  .cabinet[data-game=globe-guess] .game-stage > div { flex-wrap: wrap; }
+  .cabinet[data-game=globe-guess] ol { display: grid; grid-template-columns: 1fr 1fr; }
+  .cabinet[data-game=globe-guess] ol li { gap: 2px; padding: 0; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .cabinet { gap: 3px; }
+  .cabinet > header { grid-template-columns: auto 1fr auto auto; }
+  .cabinet header > div:last-child { grid-column: 3; grid-row: 1; }
+  .cabinet header > div:first-child button { grid-column: 4; }
+  .cabinet header label, .cabinet header [role=status] { display:none; }
+  .cabinet header input { width: 88px; }
+  .cabinet header h1 { font-size: 10px; }
+  .cabinet header .pixel-panel { padding: 1px; }
+  .cabinet .pixel-btn { font-size: 8px; padding-inline: 4px; }
+  .cabinet[data-game=twist-contest] main > .pixel-panel { padding-left: 47cqw; }
+  .cabinet .twist-diner { position: absolute; left: 4px; top: 4px; bottom: 4px; width: 45cqw; height: auto; }
+  .cabinet section > div[aria-label] { height: 48px; }
+  .cabinet section > div:first-child { position:absolute; z-index:1; width:100%; }
+  .cabinet section { position:relative; }
+  .cabinet section > div { margin: 0; }
+  .cabinet[data-game=twist-contest] main > div > :first-child,
+  .cabinet[data-game=twist-contest] .game-keys { position:absolute; width:44cqw; left:6px; z-index:2; background:var(--ink); }
+  .cabinet[data-game=twist-contest] main > div > :first-child { top: 6px; }
+  .cabinet[data-game=twist-contest] .game-keys { bottom: 6px; }
+}
+.space-title {
+  display:block;
+  font: clamp(13px,8cqh,34px)/1.4 var(--font-pixel);
+  letter-spacing:-.08em;
+  color:#090e26;
+  -webkit-text-stroke: 1px #ffda44;
+  text-shadow:0 3px #be681b,0 0 14px #ffe58455;
+  transform: perspective(140px) rotateX(20deg);
+}
+.cabinet .game-keys span { text-wrap: balance; }
+.cabinet[data-game=twist-contest] main > div > :first-child { gap: 3px; }
+.cabinet[data-game=twist-contest] main > div > :first-child > div { gap: 3px; }
+.cabinet [aria-label=Mode] { flex-wrap:wrap; }
+@media (max-height: 600px) {
+  .cabinet[data-game=twist-contest] section > div[aria-label] { height: 48px; }
+  .cabinet[data-game=twist-contest] .game-keys { font-size: 15px; }
+  .cabinet[data-game=twist-contest] main > div > :first-child button { padding-inline: 3px; }
+  .cabinet [data-testid=zombie-popup] svg { height: 36px; }
+  .cabinet .game-stage [role=status] { gap: 4px; padding-block: 3px; }
+  .cabinet .game-stage [role=status] .font-pixel { font-size: 9px; }
+}
+@media (orientation:landscape) and (max-height:560px) {
+  .cabinet .race-track:has(> .rotate-180) {
+    flex-direction: row;
+    width: min(100%, calc(140cqh - 42px)) !important;
+  }
+  .race-track > div:not(.absolute) { flex: 1; min-width: 0; }
+  .cabinet[data-game=globe-guess] main > div > :first-child { position:absolute; left: 6px; top: 2px; width: 52cqw; z-index: 1; }
+  .cabinet[data-game=globe-guess] .game-stage { top: 76px; }
+  .cabinet[data-game=globe-guess] [aria-label="Matching countries"] { max-height: 28dvh; }
+  .cabinet .twist-diner { top: 48px; bottom: 57px; }
+  .cabinet [data-testid=twist-results] { z-index: 3; gap: 3px; padding: 5px; }
+}
+@media (max-width: 370px) {
+  .cabinet header h1 { font-size: 9px; }
+  .cabinet header [role=status] { font-size: 6px; }
+  .cabinet header > div:last-child > div { gap: 1px; }
+  .cabinet[data-game=twist-contest] main > .pixel-panel { gap: 2px; }
+}
+@media (orientation:landscape) and (max-height:560px) {
+  .cabinet header h1 { font-size: 9px; }
+  .cabinet[data-game=globe-guess] .game-stage { top: 44px; }
 }

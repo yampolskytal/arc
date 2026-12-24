@@ -19,22 +19,26 @@ export const GAMES: readonly GameMeta[] = [
     color: "red",
     players: 2,
     icon: [
-      "rrrrrrrrrrrrrrrr",
-      "rppp........pppr",
-      "rppp........pppr",
-      "...nnn....rrr...",
-      "..nyyyn..ryyyr..",
-      "...yyy....yyy...",
-      "..ccccc..ppppp..",
-      ".yccwccyyppwppy.",
-      "y.ccccc..ppppp.y",
-      "...bbb..pppppp..",
-      "..bb.bb...y.y...",
-      ".ww...ww.ww.ww..",
-      "wwkkwwkkwwkkwwkk",
-      "kkwwkkwwkkwwkkww",
-      "wwkkwwkkwwkkwwkk",
-      "kkwwkkwwkkwwkkww",
+      "ryyryyryyryyryyryyry",
+      "r..................r",
+      "r...hhhh......hhh..r",
+      "...hhssh.....hhhhh..",
+      ".s.hhsk......hsskh..",
+      ".s.hhss..s...hkssh..",
+      ".wwhwww..s.s.hssh.s.",
+      "..wwwwwwww.wwwwwwws.",
+      "....wwww....wwwww...",
+      "....wwww.....www....",
+      "rrr.hhhh.rrr.hhh.rrr",
+      "ooo.hh.hh.oo.hh.hhoo",
+      "nn.hh..hh.nn.hh..h.n",
+      "ww.hh..hh.ww.hh..hh.",
+      "kkhhwwkkhhkkhhwwkhhw",
+      "whhhkkwwhhhkhhhkwhhh",
+      "wwkkwwkkwwkkwwkkwwkk",
+      "kkwwkkwwkkwwkkwwkkww",
+      "wwkkwwkkwwkkwwkkwwkk",
+      "kkwwkkwwkkwwkkwwkkww",
     ],
   },
   {
@@ -61,7 +65,7 @@ export const GAMES: readonly GameMeta[] = [
   },
   {
     id: "star-defenders",
-    title: "Star Defenders",
+    title: "Star Wars",
     tagline: "Pilot an X-wing against the Imperial fleet. Defend the Rebel base.",
     category: "action",
     color: "yellow",
@@ -125,8 +129,8 @@ export const GAMES: readonly GameMeta[] = [
   },
   {
     id: "donkey-kong",
-    title: "Donkey Kong",
-    tagline: "Climb the pink girders, jump tumbling wooden chairs and reach the top.",
+    title: "Chair Hopper",
+    tagline: "Climb the pink girders, jump sliding wooden chairs and reach the top.",
     category: "action",
     color: "blue",
     players: 1,
@@ -135,8 +139,8 @@ export const GAMES: readonly GameMeta[] = [
       "..nnnn...oooooo.",
       "..nyyn...o....o.",
       "..yyyy...oooooo.",
-      "..wwww...o....o.",
-      ".ywwwwy.oooooooo",
+      "..rwrr...o....o.",
+      ".yrrrry.oooooooo",
       "..bbbb..o.o..o.o",
       "..b..b..o.o..o.o",
       ".nn..nn.o.o..o.o",
@@ -338,4 +342,13 @@ export const GAMES: readonly GameMeta[] = [
 
 export function getGame(id: string): GameMeta | undefined {
   return GAMES.find((g) => g.id === id);
+}
+
+export type GameFilter = Category | "2p";
+export function filterGames(filter?: GameFilter) {
+  return filter === "2p"
+    ? GAMES.filter((game) => game.players === 2)
+    : filter
+      ? GAMES.filter((game) => game.category === filter)
+      : GAMES;
 }

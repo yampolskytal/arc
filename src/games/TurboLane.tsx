@@ -1,3 +1,4 @@
+import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { LevelPicker } from "./shared/LevelPicker";
 import type { GameProps } from "./types";
@@ -33,7 +34,8 @@ interface Race {
 function newRace(mode: Mode, level: number): Race {
   // Both players get the same traffic, so the race is fair.
   const seed = Math.floor(Math.random() * 1e9);
-  const roads = mode === "2p" ? [createRoad(seed, level), createRoad(seed, level)] : [createRoad(seed, level)];
+  const roads =
+    mode === "2p" ? [createRoad(seed, level), createRoad(seed, level)] : [createRoad(seed, level)];
   return { roads, phase: "ready", result: null };
 }
 
@@ -57,7 +59,12 @@ function readPalette(): Palette {
     gray: token("--px-gray"),
     red: token("--neon-red"),
     players: [token("--neon-cyan"), token("--neon-pink")],
-    traffic: [token("--neon-yellow"), token("--neon-orange"), token("--neon-violet"), token("--neon-blue")],
+    traffic: [
+      token("--neon-yellow"),
+      token("--neon-orange"),
+      token("--neon-violet"),
+      token("--neon-blue"),
+    ],
   };
 }
 
@@ -88,7 +95,13 @@ function drawCar(
   ctx.fillRect(x + CAR_W - 4, facingUp ? top + CAR_H - 2 : top, 3, 2);
 }
 
-function drawRoad(ctx: CanvasRenderingContext2D, road: Road, player: 0 | 1, p: Palette, now: number) {
+function drawRoad(
+  ctx: CanvasRenderingContext2D,
+  road: Road,
+  player: 0 | 1,
+  p: Palette,
+  now: number,
+) {
   ctx.fillStyle = p.road;
   ctx.fillRect(0, 0, W, H);
 
@@ -136,7 +149,7 @@ interface Hud {
 const NAMES = ["P1", "P2"] as const;
 
 function note(hud: Hud, player: 0 | 1, mode: Mode): string {
-  if (hud.phase === "ready") return "Tap a side of your road to start";
+  if (hud.phase === "ready") return "Tap a side";
   if (mode === "1p") return hud.phase === "over" ? "CRASH!" : "";
   if (hud.phase === "over") {
     if (hud.result === "draw") return "DRAW!";
@@ -185,6 +198,7 @@ export default function TurboLane({ game: meta, setScore }: GameProps) {
     turn(player, (right ? 1 : -1) * (flipped ? -1 : 1));
   };
 
+  const keyboard = useRef<Controls | null>(null);
   useEffect(() => {
     const palette = readPalette();
     let last = performance.now();
@@ -236,8 +250,6 @@ export default function TurboLane({ game: meta, setScore }: GameProps) {
     frame = requestAnimationFrame(tick);
 
     const onKey = (event: KeyboardEvent) => {
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
       if (event.repeat) return;
       const race = raceRef.current;
       if (!race || race.phase === "over") return;
@@ -257,10 +269,10 @@ export default function TurboLane({ game: meta, setScore }: GameProps) {
       race.phase = "playing";
       steer(road, dir);
     };
-    window.addEventListener("keydown", onKey);
+    keyboard.current = { down: onKey };
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("keydown", onKey);
+      keyboard.current = null;
     };
   }, [setScore]);
 
@@ -297,7 +309,10 @@ export default function TurboLane({ game: meta, setScore }: GameProps) {
         }`}
       >
         <span className="font-pixel text-[9px]">{mode === "2p" ? NAMES[player] : "YOU"}</span>
-        <span className="font-term text-2xl leading-none" data-testid={`lane-metres-${NAMES[player]}`}>
+        <span
+          className="font-term text-2xl leading-none"
+          data-testid={`lane-metres-${NAMES[player]}`}
+        >
           {hud.metres[player] ?? 0} m
         </span>
       </div>
@@ -305,7 +320,21 @@ export default function TurboLane({ game: meta, setScore }: GameProps) {
   );
 
   return (
-    <div
+    <GamePanel
+      instructions={
+        <p className="max-w-sm text-center text-xs text-muted-foreground">
+          Tap the left or right side of your road to change lane and dodge the traffic.{" "}
+          {mode === "2p"
+            ? "Each player holds one end of the phone and gets the same traffic: whoever drives further wins."
+            : "Drive as far as you can."}{" "}
+          Keys: arrows{mode === "2p" ? " for P1, A/D for P2" : " or A/D"}. Use − and + for a faster
+          start.
+        </p>
+      }
+      controls={keyboard}
+      bindings="Mode 1/2 · P1 ← → · P2 A D · Speed −/+"
+      phase={hud.phase}
+      enter={() => restart(mode, level, true)}
       className="pixel-panel flex w-full flex-1 flex-col items-center gap-2 px-2 py-4 sm:px-6"
       style={{ borderColor: `var(--neon-${meta.color})` }}
     >
@@ -316,9 +345,10 @@ export default function TurboLane({ game: meta, setScore }: GameProps) {
               ["2p", "2 players"],
               ["1p", "1 player"],
             ] as const
-          ).map(([id, label]) => (
+          ).map(([id, label], index) => (
             <button
               key={id}
+              data-key={index + 1}
               type="button"
               className="pixel-btn px-2 py-2 text-[8px]"
               style={{ ["--btn" as string]: mode === id ? "var(--neon-green)" : "var(--px-gray)" }}
@@ -338,34 +368,29 @@ export default function TurboLane({ game: meta, setScore }: GameProps) {
         />
       </div>
 
-      <div
-        className="relative flex flex-col gap-1"
-        style={{ width: `min(100%, calc(${mode === "2p" ? 25 : 52}dvh * ${W} / ${H}))` }}
-      >
-        {mode === "2p" && road(1, true)}
-        {road(0, false)}
-        {hud.phase === "over" && (
-          <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">
-            <button
-              type="button"
-              onClick={() => restart(mode, level, true)}
-              className="pixel-btn"
-              style={{ ["--btn" as string]: "var(--neon-green)" }}
-            >
-              {mode === "2p" ? "Rematch" : "Play again"}
-            </button>
-          </div>
-        )}
+      <div className="game-stage">
+        <div
+          className="race-track relative flex flex-col gap-1"
+          style={{
+            width: `min(100%, calc(${mode === "2p" ? "(50cqh - 32px)" : "(100cqh - 28px)"} * ${W} / ${H}))`,
+          }}
+        >
+          {mode === "2p" && road(1, true)}
+          {road(0, false)}
+          {hud.phase === "over" && (
+            <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">
+              <button
+                type="button"
+                onClick={() => restart(mode, level, true)}
+                className="pixel-btn"
+                style={{ ["--btn" as string]: "var(--neon-green)" }}
+              >
+                {mode === "2p" ? "Rematch" : "Play again"}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
-
-      <p className="max-w-sm text-center text-xs text-muted-foreground">
-        Tap the left or right side of your road to change lane and dodge the traffic.{" "}
-        {mode === "2p"
-          ? "Each player holds one end of the phone and gets the same traffic: whoever drives further wins."
-          : "Drive as far as you can."}{" "}
-        Keys: arrows{mode === "2p" ? " for P1, A/D for P2" : " or A/D"}. Use − and + for a faster
-        start.
-      </p>
-    </div>
+    </GamePanel>
   );
 }

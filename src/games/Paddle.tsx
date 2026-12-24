@@ -1,3 +1,4 @@
+import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { capturePointer } from "./shared/pointer";
 import type { GameProps } from "./types";
@@ -110,6 +111,7 @@ export default function Paddle({ game: meta, setScore }: GameProps) {
   const [hud, setHud] = useState<Hud>({ p1: 0, p2: 0, rally: 0, phase: "ready", winner: null });
 
   const newMatch = (start: boolean) => {
+    keyboard.current?.release?.();
     stateRef.current = createState();
     started.current = start;
     setScore(0);
@@ -124,7 +126,7 @@ export default function Paddle({ game: meta, setScore }: GameProps) {
   /** Slides the paddle of whoever owns this finger to where the finger is. */
   const follow = (event: PointerEvent<HTMLCanvasElement>, player: Player) => {
     const state = stateRef.current;
-    if (!state) return;
+    if (!state || state.phase === "over") return;
     const box = event.currentTarget.getBoundingClientRect();
     const x = clampPaddle(((event.clientX - box.left) / box.width) * W);
     if (player === 1) state.p1x = x;
@@ -133,6 +135,7 @@ export default function Paddle({ game: meta, setScore }: GameProps) {
 
   const onDown = (event: PointerEvent<HTMLCanvasElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
+    if (stateRef.current?.phase === "over") return;
     const topHalf = event.clientY < box.top + box.height / 2;
     const player: Player = topHalf && modeRef.current === "2p" ? 2 : 1;
     capturePointer(event);
@@ -150,6 +153,7 @@ export default function Paddle({ game: meta, setScore }: GameProps) {
     fingers.current.delete(event.pointerId);
   };
 
+  const keyboard = useRef<Controls | null>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
@@ -199,8 +203,6 @@ export default function Paddle({ game: meta, setScore }: GameProps) {
 
     const held = new Set<string>();
     const onKey = (event: KeyboardEvent) => {
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
       const key = event.key.toLowerCase();
       if (!["arrowleft", "arrowright", "a", "d"].includes(key)) return;
       event.preventDefault();
@@ -217,16 +219,13 @@ export default function Paddle({ game: meta, setScore }: GameProps) {
     };
     const release = () => {
       held.clear();
+      fingers.current.clear();
       keys.current = { p1: 0, p2: 0 };
     };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("keyup", onKey);
-    window.addEventListener("blur", release);
+    keyboard.current = { down: onKey, up: onKey, release: release };
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("keyup", onKey);
-      window.removeEventListener("blur", release);
+      keyboard.current = null;
     };
   }, [setScore]);
 
@@ -239,7 +238,18 @@ export default function Paddle({ game: meta, setScore }: GameProps) {
   const showNotes = hud.phase === "ready" || hud.phase === "over";
 
   return (
-    <div
+    <GamePanel
+      instructions={
+        <p className="max-w-sm text-center text-xs text-muted-foreground">
+          First to {WIN_POINTS} wins. Slide a finger on your half to move your paddle; hit the ball
+          with the paddle's edge for a sharper angle. Your score is the longest rally of the match.
+          Keys: arrows for player 1, A/D for player 2.
+        </p>
+      }
+      controls={keyboard}
+      bindings="Mode 1/2 · P1 ← → · P2 A D"
+      phase={hud.phase}
+      enter={() => newMatch(true)}
       className="pixel-panel flex w-full flex-1 flex-col items-center gap-2 px-2 py-4 sm:px-6"
       style={{ borderColor: `var(--neon-${meta.color})` }}
     >
@@ -250,9 +260,10 @@ export default function Paddle({ game: meta, setScore }: GameProps) {
               ["2p", "2 players"],
               ["cpu", "vs computer"],
             ] as const
-          ).map(([id, label]) => (
+          ).map(([id, label], index) => (
             <button
               key={id}
+              data-key={index + 1}
               type="button"
               className="pixel-btn px-2 py-2 text-[8px]"
               data-active={mode === id}
@@ -264,70 +275,72 @@ export default function Paddle({ game: meta, setScore }: GameProps) {
             </button>
           ))}
         </div>
-        <span className="font-term text-xl leading-none text-neon-yellow" data-testid="paddle-rally">
+        <span
+          className="font-term text-xl leading-none text-neon-yellow"
+          data-testid="paddle-rally"
+        >
           RALLY {hud.rally}
         </span>
       </div>
 
-      <div className="flex flex-col gap-1" style={{ width: `min(100%, calc(50dvh * ${W} / ${H}))` }}>
-        <ScoreStrip
-          name={twoPlayer ? "PLAYER 2" : "COMPUTER"}
-          points={hud.p2}
-          tone="var(--neon-pink)"
-          flipped={twoPlayer}
-        />
-        <div className="relative">
-          <canvas
-            ref={canvasRef}
-            width={W}
-            height={H}
-            aria-label="Paddle court. Player 2 defends the top, player 1 the bottom."
-            className="block h-auto w-full touch-none border-[3px] border-border select-none"
-            style={{ imageRendering: "pixelated", aspectRatio: `${W} / ${H}` }}
-            onPointerDown={onDown}
-            onPointerMove={onMove}
-            onPointerUp={onUp}
-            onPointerCancel={onUp}
+      <div className="game-stage">
+        <div
+          className="flex flex-col gap-1"
+          style={{ width: `min(100%, calc((100cqh - 52px) * ${W} / ${H}))` }}
+        >
+          <ScoreStrip
+            name={twoPlayer ? "PLAYER 2" : "COMPUTER"}
+            points={hud.p2}
+            tone="var(--neon-pink)"
+            flipped={twoPlayer}
           />
-          {showNotes && (
-            <>
-              {twoPlayer && (
+          <div className="relative">
+            <canvas
+              ref={canvasRef}
+              width={W}
+              height={H}
+              aria-label="Paddle court. Player 2 defends the top, player 1 the bottom."
+              className="block h-auto w-full touch-none border-[3px] border-border select-none"
+              style={{ imageRendering: "pixelated", aspectRatio: `${W} / ${H}` }}
+              onPointerDown={onDown}
+              onPointerMove={onMove}
+              onPointerUp={onUp}
+              onPointerCancel={onUp}
+            />
+            {showNotes && (
+              <>
+                {twoPlayer && (
+                  <p
+                    role="status"
+                    className="pointer-events-none absolute inset-x-0 top-[20%] rotate-180 text-center font-term text-xl leading-tight text-neon-pink"
+                  >
+                    {note(2)}
+                  </p>
+                )}
                 <p
                   role="status"
-                  className="pointer-events-none absolute inset-x-0 top-[20%] rotate-180 text-center font-term text-xl leading-tight text-neon-pink"
+                  className="pointer-events-none absolute inset-x-0 bottom-[20%] text-center font-term text-xl leading-tight text-neon-cyan"
                 >
-                  {note(2)}
+                  {note(1)}
                 </p>
-              )}
-              <p
-                role="status"
-                className="pointer-events-none absolute inset-x-0 bottom-[20%] text-center font-term text-xl leading-tight text-neon-cyan"
-              >
-                {note(1)}
-              </p>
-            </>
-          )}
-          {hud.phase === "over" && (
-            <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">
-              <button
-                type="button"
-                onClick={() => newMatch(true)}
-                className="pixel-btn"
-                style={{ ["--btn" as string]: "var(--neon-green)" }}
-              >
-                Rematch
-              </button>
-            </div>
-          )}
+              </>
+            )}
+            {hud.phase === "over" && (
+              <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">
+                <button
+                  type="button"
+                  onClick={() => newMatch(true)}
+                  className="pixel-btn"
+                  style={{ ["--btn" as string]: "var(--neon-green)" }}
+                >
+                  Rematch
+                </button>
+              </div>
+            )}
+          </div>
+          <ScoreStrip name="PLAYER 1" points={hud.p1} tone="var(--neon-cyan)" />
         </div>
-        <ScoreStrip name="PLAYER 1" points={hud.p1} tone="var(--neon-cyan)" />
       </div>
-
-      <p className="max-w-sm text-center text-xs text-muted-foreground">
-        First to {WIN_POINTS} wins. Slide a finger on your half to move your paddle; hit the ball
-        with the paddle's edge for a sharper angle. Your score is the longest rally of the match.
-        Keys: arrows for player 1, A/D for player 2.
-      </p>
-    </div>
+    </GamePanel>
   );
 }

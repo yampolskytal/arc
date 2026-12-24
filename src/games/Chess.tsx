@@ -1,3 +1,4 @@
+import { GamePanel } from "./shared/GamePanel";
 import { useEffect, useRef, useState } from "react";
 import { Chess as ChessGame, type Color, type Square } from "chess.js";
 import { LevelPicker } from "./shared/LevelPicker";
@@ -19,7 +20,14 @@ import {
 type Mode = "2p" | "cpu" | "train";
 
 const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"] as const;
-const PIECE_NAMES = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" } as const;
+const PIECE_NAMES = {
+  p: "pawn",
+  n: "knight",
+  b: "bishop",
+  r: "rook",
+  q: "queen",
+  k: "king",
+} as const;
 const SIDE = { w: "White", b: "Black" } as const;
 
 const MODES: readonly (readonly [Mode, string])[] = [
@@ -102,7 +110,8 @@ export default function Chess({ game: meta, score, setScore }: GameProps) {
   const over = game.isGameOver();
   const winner: Color | null = game.isCheckmate() ? (turn === "w" ? "b" : "w") : null;
   // In training the side to move sits at the bottom.
-  const bottom: Color = mode === "train" && training ? (training.puzzle.fen.includes(" b ") ? "b" : "w") : "w";
+  const bottom: Color =
+    mode === "train" && training ? (training.puzzle.fen.includes(" b ") ? "b" : "w") : "w";
   const locked =
     thinking ||
     over ||
@@ -237,7 +246,11 @@ export default function Chess({ game: meta, score, setScore }: GameProps) {
   let status = note;
   if (!status) {
     if (mode === "cpu") {
-      status = thinking ? "Computer is thinking..." : game.isCheck() ? "Check! Your move" : "Your move";
+      status = thinking
+        ? "Computer is thinking..."
+        : game.isCheck()
+          ? "Check! Your move"
+          : "Your move";
     } else if (mode === "train" && training) {
       status = `Mate in ${training.puzzle.mateIn}: ${SIDE[bottom]} to move`;
     }
@@ -248,7 +261,9 @@ export default function Chess({ game: meta, score, setScore }: GameProps) {
       className={`flex h-7 items-center justify-between px-1 ${side === "b" ? "rotate-180" : ""}`}
       data-testid={`chess-side-${side}`}
     >
-      <span className="font-pixel text-[9px] text-muted-foreground">{SIDE[side].toUpperCase()}</span>
+      <span className="font-pixel text-[9px] text-muted-foreground">
+        {SIDE[side].toUpperCase()}
+      </span>
       <span role="status" className="font-term text-xl leading-none text-neon-yellow">
         {sideNote(side)}
       </span>
@@ -261,15 +276,40 @@ export default function Chess({ game: meta, score, setScore }: GameProps) {
   const gameEnded = mode !== "train" && over;
 
   return (
-    <div
+    <GamePanel
+      instructions={
+        <p className="max-w-sm text-center text-xs text-muted-foreground">
+          {mode === "2p" &&
+            "White sits at the bottom, Black at the top with their pieces turned to face them. Tap a piece, then a marked square. Pawns become queens."}
+          {mode === "cpu" &&
+            "You play White. Tap a piece, then a marked square. A win scores 500 times the level, a draw 100; keep winning to build your score. Use − and + for a stronger computer."}
+          {mode === "train" &&
+            "Find the checkmate. Level 1 is mate in one move (100 points), level 2 is mate in two (250). A wrong move costs a life."}
+        </p>
+      }
+      columns={8}
+      bindings="Mode 1/2/3 · Move ↑ ↓ ← → · Select SPACE · Undo U · New N · Level −/+"
+      phase={
+        training?.state === "solved" || training?.state === "out" || gameEnded
+          ? "over"
+          : last
+            ? "playing"
+            : "idle"
+      }
+      enter={() => {
+        if (training?.state === "solved") nextPuzzle();
+        else if (gameEnded || training?.state === "out")
+          reset(mode, level, mode === "cpu" && over && winner !== "b");
+      }}
       className="pixel-panel flex w-full flex-1 flex-col items-center gap-2 px-2 py-4 sm:px-6"
       style={{ borderColor: `var(--neon-${meta.color})` }}
     >
       <div className="flex w-full max-w-sm flex-wrap items-center justify-between gap-2">
         <div className="flex gap-1.5" role="group" aria-label="Mode">
-          {MODES.map(([id, label]) => (
+          {MODES.map(([id, label], index) => (
             <button
               key={id}
+              data-key={index + 1}
               type="button"
               className="pixel-btn px-2 py-2 text-[8px]"
               style={{ ["--btn" as string]: mode === id ? "var(--neon-green)" : "var(--px-gray)" }}
@@ -289,7 +329,11 @@ export default function Chess({ game: meta, score, setScore }: GameProps) {
               testId="chess-level"
             />
             {mode === "train" && training && (
-              <span className="text-neon-red" aria-label={`${training.lives} lives`} data-testid="chess-lives">
+              <span
+                className="text-neon-red"
+                aria-label={`${training.lives} lives`}
+                data-testid="chess-lives"
+              >
                 {"♥".repeat(Math.max(0, training.lives)) || "-"}
               </span>
             )}
@@ -297,59 +341,71 @@ export default function Chess({ game: meta, score, setScore }: GameProps) {
         )}
       </div>
 
-      <div className="flex flex-col gap-1" style={{ width: "min(100%, 46dvh)" }}>
-        {mode === "2p" && strip("b")}
+      <div className="game-stage">
         <div
-          role="grid"
-          aria-label="Chess board"
-          className="grid aspect-square w-full grid-cols-8 border-[3px] border-border select-none"
+          className="flex flex-col gap-1"
+          style={{ width: `min(100%, calc(100cqh - ${mode === "2p" ? 56 : 0}px))` }}
         >
-          {rows.map((rank) =>
-            files.map((file) => {
-              const square = `${file}${rank}` as Square;
-              const piece = game.get(square);
-              const dark = (FILES.indexOf(file) + rank) % 2 === 1;
-              const isSelected = square === selected;
-              const isTarget = targets.has(square);
-              const isLast = last !== null && (last.from === square || last.to === square);
-              const inCheck = piece?.type === "k" && piece.color === checked;
-              return (
-                <button
-                  key={square}
-                  type="button"
-                  data-testid={`sq-${square}`}
-                  aria-label={`${square}, ${piece ? `${SIDE[piece.color].toLowerCase()} ${PIECE_NAMES[piece.type]}` : "empty"}${isTarget ? ", can move here" : ""}`}
-                  aria-pressed={isSelected}
-                  className="relative flex aspect-square touch-manipulation items-center justify-center"
-                  style={{
-                    backgroundColor: inCheck
-                      ? "var(--neon-red)"
-                      : isSelected
-                        ? "var(--neon-yellow)"
-                        : isLast
-                          ? `color-mix(in oklab, var(--neon-green) 45%, ${dark ? "var(--ink)" : "var(--px-gray)"})`
-                          : dark
-                            ? "color-mix(in oklab, var(--neon-blue) 50%, var(--ink))"
-                            : "color-mix(in oklab, var(--neon-blue) 30%, var(--px-white))",
-                  }}
-                  onClick={() => tap(square)}
-                >
-                  {piece && (
-                    <Piece type={piece.type} color={piece.color} flipped={mode === "2p" && piece.color === "b"} />
-                  )}
-                  {isTarget && (
-                    <span
-                      className={`pointer-events-none absolute ${
-                        piece ? "inset-0.5 border-[3px] border-neon-yellow" : "h-[28%] w-[28%] bg-neon-yellow"
-                      }`}
-                    />
-                  )}
-                </button>
-              );
-            }),
-          )}
+          {mode === "2p" && strip("b")}
+          <div
+            role="grid"
+            aria-label="Chess board"
+            className="grid aspect-square w-full grid-cols-8 border-[3px] border-border select-none"
+          >
+            {rows.map((rank) =>
+              files.map((file) => {
+                const square = `${file}${rank}` as Square;
+                const piece = game.get(square);
+                const dark = (FILES.indexOf(file) + rank) % 2 === 1;
+                const isSelected = square === selected;
+                const isTarget = targets.has(square);
+                const isLast = last !== null && (last.from === square || last.to === square);
+                const inCheck = piece?.type === "k" && piece.color === checked;
+                return (
+                  <button
+                    key={square}
+                    type="button"
+                    tabIndex={-1}
+                    data-testid={`sq-${square}`}
+                    aria-label={`${square}, ${piece ? `${SIDE[piece.color].toLowerCase()} ${PIECE_NAMES[piece.type]}` : "empty"}${isTarget ? ", can move here" : ""}`}
+                    aria-pressed={isSelected}
+                    className="relative flex aspect-square touch-manipulation items-center justify-center"
+                    style={{
+                      backgroundColor: inCheck
+                        ? "var(--neon-red)"
+                        : isSelected
+                          ? "var(--neon-yellow)"
+                          : isLast
+                            ? `color-mix(in oklab, var(--neon-green) 45%, ${dark ? "var(--ink)" : "var(--px-gray)"})`
+                            : dark
+                              ? "color-mix(in oklab, var(--neon-blue) 50%, var(--ink))"
+                              : "color-mix(in oklab, var(--neon-blue) 30%, var(--px-white))",
+                    }}
+                    onClick={() => tap(square)}
+                  >
+                    {piece && (
+                      <Piece
+                        type={piece.type}
+                        color={piece.color}
+                        flipped={mode === "2p" && piece.color === "b"}
+                      />
+                    )}
+                    {isTarget && (
+                      <span
+                        className={`pointer-events-none absolute ${
+                          piece
+                            ? "inset-0.5 border-[3px] border-neon-yellow"
+                            : "h-[28%] w-[28%] bg-neon-yellow"
+                        }`}
+                      />
+                    )}
+                  </button>
+                );
+              }),
+            )}
+          </div>
+          {mode === "2p" && strip("w")}
         </div>
-        {mode === "2p" && strip("w")}
       </div>
 
       {mode !== "2p" && (
@@ -393,6 +449,7 @@ export default function Chess({ game: meta, score, setScore }: GameProps) {
               className="pixel-btn"
               style={{ ["--btn" as string]: gameEnded ? "var(--neon-green)" : "var(--px-gray)" }}
               // Beating or drawing the computer keeps the score for the next game; losing starts over.
+              data-key="n"
               onClick={() => reset(mode, level, mode === "cpu" && over && winner !== "b")}
             >
               New game
@@ -402,6 +459,7 @@ export default function Chess({ game: meta, score, setScore }: GameProps) {
               className="pixel-btn"
               style={{ ["--btn" as string]: "var(--px-gray)" }}
               disabled={over || thinking || game.history().length === 0}
+              data-key="u"
               onClick={undo}
             >
               Undo
@@ -409,15 +467,6 @@ export default function Chess({ game: meta, score, setScore }: GameProps) {
           </>
         )}
       </div>
-
-      <p className="max-w-sm text-center text-xs text-muted-foreground">
-        {mode === "2p" &&
-          "White sits at the bottom, Black at the top with their pieces turned to face them. Tap a piece, then a marked square. Pawns become queens."}
-        {mode === "cpu" &&
-          "You play White. Tap a piece, then a marked square. A win scores 500 times the level, a draw 100; keep winning to build your score. Use − and + for a stronger computer."}
-        {mode === "train" &&
-          "Find the checkmate. Level 1 is mate in one move (100 points), level 2 is mate in two (250). A wrong move costs a life."}
-      </p>
-    </div>
+    </GamePanel>
   );
 }

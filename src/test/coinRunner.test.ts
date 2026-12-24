@@ -129,3 +129,15 @@ describe("Coin Runner rules", () => {
     expect(state.coins).toBeGreaterThan(0);
   });
 });
+
+it("keeps jump height, input buffer and distance identical at 20 and 60 fps", () => {
+  const slow = empty();
+  const normal = empty();
+  for (let i = 0; i < 16; i++) {
+    step(slow, 3 * DT, { jump: i === 0, held: true }, () => 0);
+    for (let j = 0; j < 3; j++) {
+      step(normal, DT, { jump: i === 0 && j === 0, held: true }, () => 0);
+    }
+    expect(slow).toEqual(normal);
+  }
+});

@@ -1,3 +1,5 @@
+import { COSTUME } from "./shared/sprites";
+import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState } from "react";
 import { capturePointer } from "./shared/pointer";
 import type { GameProps } from "./types";
@@ -15,30 +17,81 @@ import {
 type Phase = "ready" | "playing" | "over";
 
 const RUN_A = [
-  "...wwww...", "..wwwwww..", "..wccccw..", "..wckkcw..", "..wwwwww..",
-  ".nnwwww...", ".nnwwrww..", ".nnwwwwww.", "...wwww...", "...wnnw...",
-  "..ww..ww..", "..ww...ww.", ".nn.....nn", ".ww.....ww",
+  "..wwwwww..",
+  ".wchhhhcw.",
+  ".whsssscw.",
+  ".wcskskcw.",
+  ".wwssssww.",
+  ".nnwrwrw..",
+  ".nnwwrww..",
+  ".nnwwwwww.",
+  "...wwww...",
+  "...wnnw...",
+  "..ww..ww..",
+  "..ww...ww.",
+  ".nn.....nn",
+  ".ww.....ww",
 ];
 const RUN_B = [...RUN_A.slice(0, 10), "...wwww...", "...wwww...", "..nn.ww...", "..ww.nn..."];
-const JUMP = [...RUN_A.slice(0, 6), "nnwwwwwww.", "..wwwwww..", "...wwww...", "..wwwwww..", ".ww....ww.", ".nn....nn.", ".ww....ww.", ".........."]; 
+const JUMP = [
+  ...RUN_A.slice(0, 6),
+  "nnwwwwwww.",
+  "..wwwwww..",
+  "...wwww...",
+  "..wwwwww..",
+  ".ww....ww.",
+  ".nn....nn.",
+  ".ww....ww.",
+  "..........",
+];
 const EARTH = [
-  ".....bbbbbb.....", "...bbccccbbbb...", "..bbccggccbbbb..", ".bbccggggcccbbb.",
-  ".bccgggggccccbb.", "bbcccgggccccccbb", "bccccggcccccccbb", "bcccccccccggccbb",
-  "bbccccccggggccbb", "bbccccccggggcbbb", ".bbccccccgggcbb.", ".bbbcccccccccbb.",
-  "..bbbbcccccbbb..", "...bbbbbbbbbb...", ".....bbbbbb.....",
+  ".....bbbbbb.....",
+  "...bbccccbbbb...",
+  "..bbccggccbbbb..",
+  ".bbccggggcccbbb.",
+  ".bccgggggccccbb.",
+  "bbcccgggccccccbb",
+  "bccccggcccccccbb",
+  "bcccccccccggccbb",
+  "bbccccccggggccbb",
+  "bbccccccggggcbbb",
+  ".bbccccccgggcbb.",
+  ".bbbcccccccccbb.",
+  "..bbbbcccccbbb..",
+  "...bbbbbbbbbb...",
+  ".....bbbbbb.....",
 ];
 const SATELLITE = [
-  "........n.........", ".......nn.........", "...bbbbn...bbbb...", "..bccbbn..bbccb...",
-  "..bbbbbnnnbbbbb...", "..bccbnwwnbccb....", "..bbbnwwwwnbbb....", ".....nwwrwn.......",
-  "......nwwn........", ".....n.n.n........", "....n.....n.......", "...n.......n......",
-  "..n.........n.....", ".n...........n....",
+  "........n.........",
+  ".......nn.........",
+  "...bbbbn...bbbb...",
+  "..bccbbn..bbccb...",
+  "..bbbbbnnnbbbbb...",
+  "..bccbnwwnbccb....",
+  "..bbbnwwwwnbbb....",
+  ".....nwwrwn.......",
+  "......nwwn........",
+  ".....n.n.n........",
+  "....n.....n.......",
+  "...n.......n......",
+  "..n.........n.....",
+  ".n...........n....",
 ];
 const COIN = [
-  "..yyyyy..", ".ywwyyyy.", "yywykkyyy", "yyykykyyy", "yyykykyyy",
-  "yyykykyyy", "yyykkyyyy", ".yyyyyyy.", "..yyyyy..",
+  "..yyyyy..",
+  ".ywwyyyy.",
+  "yywykkyyy",
+  "yyykykyyy",
+  "yyykykyyy",
+  "yyykykyyy",
+  "yyykkyyyy",
+  ".yyyyyyy.",
+  "..yyyyy..",
 ] as const;
 
 interface Palette {
+  s: string;
+  h: string;
   r: string;
   y: string;
   c: string;
@@ -55,7 +108,7 @@ function readPalette(): Palette {
   const css = getComputedStyle(document.documentElement);
   const token = (name: string) => css.getPropertyValue(name).trim();
   return {
-    r: token("--neon-red"),
+    ...COSTUME,
     y: token("--neon-yellow"),
     c: token("--neon-cyan"),
     b: token("--neon-blue"),
@@ -68,7 +121,13 @@ function readPalette(): Palette {
   };
 }
 
-function sprite(ctx: CanvasRenderingContext2D, rows: readonly string[], x: number, y: number, p: Palette) {
+function sprite(
+  ctx: CanvasRenderingContext2D,
+  rows: readonly string[],
+  x: number,
+  y: number,
+  p: Palette,
+) {
   rows.forEach((row, ry) => {
     for (let rx = 0; rx < row.length; rx += 1) {
       const ch = row[rx];
@@ -110,12 +169,12 @@ function draw(ctx: CanvasRenderingContext2D, state: State, p: Palette) {
   ctx.fillRect(0, GROUND, W, 1);
   ctx.globalAlpha = 1;
   for (let i = 0; i < 12; i += 1) {
-    const x = Math.floor((((i * 23 - state.distance) % (W + 23)) + W + 23) % (W + 23) - 10);
+    const x = Math.floor(((((i * 23 - state.distance) % (W + 23)) + W + 23) % (W + 23)) - 10);
     const y = GROUND + 4 + ((i * 5) % 12);
     ctx.globalAlpha = 0.35;
     ctx.fillStyle = p.k;
-    ctx.fillRect(x, y, 6 + i % 4, 2);
-    ctx.fillRect(x + 2, y + 2, 3 + i % 3, 1);
+    ctx.fillRect(x, y, 6 + (i % 4), 2);
+    ctx.fillRect(x + 2, y + 2, 3 + (i % 3), 1);
     ctx.fillStyle = p.w;
     ctx.fillRect(x, y - 1, 5, 1);
   }
@@ -187,11 +246,14 @@ export default function CoinRunner({ game: meta, setScore }: GameProps) {
   };
 
   const playAgain = () => {
+    held.current = false;
+    pressed.current = false;
     stateRef.current = createState();
     started.current = true;
     setScore(0);
   };
 
+  const keyboard = useRef<Controls | null>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
@@ -230,15 +292,9 @@ export default function CoinRunner({ game: meta, setScore }: GameProps) {
     frame = requestAnimationFrame(tick);
 
     const onKey = (event: KeyboardEvent) => {
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
       const key = event.key.toLowerCase();
       if (key !== " " && key !== "arrowup" && key !== "w") return;
-      if (key === " " && target?.tagName === "BUTTON") {
-        // Space belongs to the game while playing, not to the last button tapped.
-        if (stateRef.current?.phase === "over") return;
-        target.blur();
-      }
+
       event.preventDefault();
       if (event.type === "keyup") {
         held.current = false;
@@ -249,16 +305,13 @@ export default function CoinRunner({ game: meta, setScore }: GameProps) {
       }
     };
     const onBlur = () => {
+      pressed.current = false;
       held.current = false;
     };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("keyup", onKey);
-    window.addEventListener("blur", onBlur);
+    keyboard.current = { down: onKey, up: onKey, release: onBlur };
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("keyup", onKey);
-      window.removeEventListener("blur", onBlur);
+      keyboard.current = null;
     };
   }, [setScore]);
 
@@ -273,7 +326,18 @@ export default function CoinRunner({ game: meta, setScore }: GameProps) {
   };
 
   return (
-    <div
+    <GamePanel
+      instructions={
+        <p className="max-w-sm text-center text-xs text-muted-foreground">
+          Tap JUMP or the track; hold for a higher jump. Clear craters, lunar rocks and crashed
+          satellites. Collect gold coins for 25 points each. Your moon run gets faster over time.
+          Keys: space or up arrow.
+        </p>
+      }
+      controls={keyboard}
+      bindings="Jump SPACE · Hold for height"
+      phase={hud.phase}
+      enter={() => playAgain()}
       className="pixel-panel flex w-full flex-1 flex-col items-center gap-3 px-2 py-4 sm:px-6"
       style={{ borderColor: `var(--neon-${meta.color})` }}
     >
@@ -281,47 +345,51 @@ export default function CoinRunner({ game: meta, setScore }: GameProps) {
         <span className="text-neon-yellow" data-testid="runner-coins">
           COINS {hud.coins}
         </span>
-        <span className="text-neon-cyan" data-testid="runner-speed">SPEED {(hud.speed / 95).toFixed(1)}×</span>
+        <span className="text-neon-cyan" data-testid="runner-speed">
+          SPEED {(hud.speed / 95).toFixed(1)}×
+        </span>
       </div>
 
-      <div className="relative w-full max-w-xl">
-        <canvas
-          ref={canvasRef}
-          width={W}
-          height={H}
-          aria-label="Coin Runner track. Tap to jump."
-          className="block h-auto w-full touch-none border-[3px] border-border select-none"
-          style={{ imageRendering: "pixelated", aspectRatio: `${W} / ${H}` }}
-          {...jumpHandlers}
-        />
-        {hud.phase !== "playing" && (
-          <div
-            role="status"
-            className={`absolute inset-x-0 top-[18%] flex flex-col items-center gap-3 px-2 text-center ${
-              hud.phase === "ready" ? "pointer-events-none" : ""
-            }`}
-          >
-            {hud.phase === "ready" ? (
-              <p className="bg-ink/85 px-2 font-term text-lg leading-tight text-neon-yellow sm:text-xl">
-                Tap to start your moon run
-              </p>
-            ) : (
-              <>
-                <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
-                  GAME OVER
+      <div className="game-stage">
+        <div className="relative w-full max-w-[177cqh]">
+          <canvas
+            ref={canvasRef}
+            width={W}
+            height={H}
+            aria-label="Coin Runner track. Tap to jump."
+            className="block h-auto w-full touch-none border-[3px] border-border select-none"
+            style={{ imageRendering: "pixelated", aspectRatio: `${W} / ${H}` }}
+            {...jumpHandlers}
+          />
+          {hud.phase !== "playing" && (
+            <div
+              role="status"
+              className={`absolute inset-x-0 top-[18%] flex flex-col items-center gap-3 px-2 text-center ${
+                hud.phase === "ready" ? "pointer-events-none" : ""
+              }`}
+            >
+              {hud.phase === "ready" ? (
+                <p className="bg-ink/85 px-2 font-term text-lg leading-tight text-neon-yellow sm:text-xl">
+                  Tap to start your moon run
                 </p>
-                <button
-                  type="button"
-                  onClick={playAgain}
-                  className="pixel-btn"
-                  style={{ ["--btn" as string]: "var(--neon-green)" }}
-                >
-                  Play again
-                </button>
-              </>
-            )}
-          </div>
-        )}
+              ) : (
+                <>
+                  <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
+                    GAME OVER
+                  </p>
+                  <button
+                    type="button"
+                    onClick={playAgain}
+                    className="pixel-btn"
+                    style={{ ["--btn" as string]: "var(--neon-green)" }}
+                  >
+                    Play again
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       <button
@@ -333,12 +401,6 @@ export default function CoinRunner({ game: meta, setScore }: GameProps) {
       >
         JUMP
       </button>
-
-      <p className="max-w-sm text-center text-xs text-muted-foreground">
-        Tap JUMP or the track; hold for a higher jump. Clear craters, lunar rocks and crashed
-        satellites. Collect gold coins for 25 points each. Your moon run gets faster
-        over time. Keys: space or up arrow.
-      </p>
-    </div>
+    </GamePanel>
   );
 }

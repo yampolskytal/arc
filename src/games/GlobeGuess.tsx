@@ -1,3 +1,4 @@
+import { GamePanel } from "./shared/GamePanel";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { LevelPicker } from "./shared/LevelPicker";
 import type { GameProps } from "./types";
@@ -140,7 +141,10 @@ function GlobeGame({ game, score, setScore }: GameProps) {
     const only = suggestions.length === 1 ? suggestions[0] : undefined;
     const pick = exact ?? only;
     if (pick) guess(pick);
-    else setMessage(suggestions.length > 1 ? "Pick a country from the list" : "No country by that name");
+    else
+      setMessage(
+        suggestions.length > 1 ? "Pick a country from the list" : "No country by that name",
+      );
   };
 
   const mainClue =
@@ -157,7 +161,21 @@ function GlobeGame({ game, score, setScore }: GameProps) {
     );
 
   return (
-    <div
+    <GamePanel
+      instructions={
+        <p className="max-w-sm text-center text-xs text-muted-foreground">
+          Name the country in {MAX_GUESSES} guesses. Each miss shows how far away and which way the
+          answer is, and after {HINT_AFTER} misses you get its{" "}
+          {mode === "shape" ? "flag" : "outline"}. A win scores 600 down to 100 and keeps your run
+          going; a miss ends it. Use − and + to pick how hard the countries are.
+        </p>
+      }
+      bindings="Mode 1/2 · Type country · Guess ENTER · Level −/+"
+      phase={finished ? status : guesses.length ? "playing" : "idle"}
+      enter={() => {
+        if (finished) deal(level, status === "won");
+        requestAnimationFrame(() => inputRef.current?.focus());
+      }}
       className="pixel-panel flex w-full flex-1 flex-col items-center gap-3 px-2 py-4 sm:px-6"
       style={{ borderColor: `var(--neon-${game.color})` }}
     >
@@ -177,9 +195,10 @@ function GlobeGame({ game, score, setScore }: GameProps) {
               ["shape", "Outline"],
               ["flag", "Flag"],
             ] as const
-          ).map(([id, label]) => (
+          ).map(([id, label], index) => (
             <button
               key={id}
+              data-key={index + 1}
               type="button"
               className="pixel-btn px-2 py-2 text-[8px]"
               style={{ ["--btn" as string]: mode === id ? "var(--neon-green)" : "var(--px-gray)" }}
@@ -196,24 +215,26 @@ function GlobeGame({ game, score, setScore }: GameProps) {
       </div>
       <p className="font-term text-lg leading-none text-muted-foreground">{LEVEL_NAMES[level]}</p>
 
-      <div className="flex w-full max-w-sm items-center justify-center gap-3">
-        <div
-          className="flex aspect-square w-[min(58%,26dvh)] items-center justify-center border-[3px] border-border bg-ink p-2"
-          data-testid="globe-clue"
-        >
-          {mainClue}
-        </div>
-        <div
-          className="flex aspect-square w-[min(30%,14dvh)] items-center justify-center border-[3px] border-dashed border-border bg-ink p-1 text-center"
-          data-testid="globe-hint"
-        >
-          {showHint ? (
-            hintClue
-          ) : (
-            <span className="font-term text-base leading-tight text-muted-foreground">
-              {mode === "shape" ? "Flag" : "Outline"} after {HINT_AFTER - guesses.length} more
-            </span>
-          )}
+      <div className="game-stage">
+        <div className="flex w-full max-w-sm items-center justify-center gap-3">
+          <div
+            className="flex aspect-square w-[min(58%,100cqh)] items-center justify-center border-[3px] border-border bg-ink p-2"
+            data-testid="globe-clue"
+          >
+            {mainClue}
+          </div>
+          <div
+            className="flex aspect-square w-[min(30%,60cqh)] items-center justify-center border-[3px] border-dashed border-border bg-ink p-1 text-center"
+            data-testid="globe-hint"
+          >
+            {showHint ? (
+              hintClue
+            ) : (
+              <span className="font-term text-base leading-tight text-muted-foreground">
+                {mode === "shape" ? "Flag" : "Outline"} after {HINT_AFTER - guesses.length} more
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
@@ -293,7 +314,10 @@ function GlobeGame({ game, score, setScore }: GameProps) {
           const g = guesses[i];
           if (!g) {
             return (
-              <li key={`empty-${i}`} className="h-8 border-2 border-dashed border-border opacity-40" />
+              <li
+                key={`empty-${i}`}
+                className="h-8 border-2 border-dashed border-border opacity-40"
+              />
             );
           }
           const right = g.code === answer.code;
@@ -307,7 +331,10 @@ function GlobeGame({ game, score, setScore }: GameProps) {
             >
               <span className="truncate uppercase">{g.name}</span>
               <span>{right ? "" : `${km.toLocaleString("en-US")} km`}</span>
-              <span className="font-sans text-base font-bold" aria-label={right ? "Correct" : `Go ${direction(g, answer)}`}>
+              <span
+                className="font-sans text-base font-bold"
+                aria-label={right ? "Correct" : `Go ${direction(g, answer)}`}
+              >
                 {right ? "✔" : ARROWS[direction(g, answer)]}
               </span>
               <span className="w-10 text-right text-neon-yellow">{proximity(km)}%</span>
@@ -315,13 +342,6 @@ function GlobeGame({ game, score, setScore }: GameProps) {
           );
         })}
       </ol>
-
-      <p className="max-w-sm text-center text-xs text-muted-foreground">
-        Name the country in {MAX_GUESSES} guesses. Each miss shows how far away and which way the
-        answer is, and after {HINT_AFTER} misses you get its {mode === "shape" ? "flag" : "outline"}.
-        A win scores 600 down to 100 and keeps your run going; a miss ends it. Use − and + to pick
-        how hard the countries are.
-      </p>
-    </div>
+    </GamePanel>
   );
 }

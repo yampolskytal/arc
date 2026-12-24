@@ -1,0 +1,266 @@
+/* The two rhythm tracks form the top and bottom rails of one cabinet. */
+.cabinet[data-game="twist-contest"]:has(.dance-contest) {
+  max-width: min(1200px, 154dvh);
+}
+.cabinet[data-game="twist-contest"] main > .dance-contest.pixel-panel {
+  padding: 3px;
+  gap: 3px;
+  background: #100e1e;
+}
+.cabinet[data-game="twist-contest"] main > .dance-contest > .twist-switches,
+.cabinet[data-game="twist-contest"] main > .dance-contest > .game-keys {
+  position: static;
+  width: 100%;
+  background: transparent;
+}
+.twist-switches,
+.twist-clock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 20px/1 var(--font-term);
+  color: #ffdc76;
+}
+.twist-clock {
+  gap: 16px;
+}
+.cabinet main > .dance-contest > .twist-screen {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  isolation: isolate;
+  border: 2px solid #833043;
+}
+.twist-stage {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+}
+.twist-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.twist-strip {
+  --team: var(--neon-cyan);
+  display: grid;
+  grid-template-columns: minmax(124px, 20%) 1fr minmax(192px, 27%);
+  align-items: stretch;
+  background: #181328;
+  border-block: 2px solid #584254;
+  font: 20px/1 var(--font-term);
+  color: var(--team);
+}
+.twist-strip.player-2 {
+  --team: var(--neon-pink);
+}
+.twist-points {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  padding: 0 6px;
+}
+.twist-points b {
+  font-weight: normal;
+}
+.twist-points span:nth-child(3) {
+  grid-column: span 2;
+  font-size: 17px;
+}
+.twist-track {
+  position: relative;
+  overflow: hidden;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), #423245 10%), #0c0919;
+  box-shadow: inset 0 0 0 1px #685060;
+}
+.twist-track i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 22%;
+  width: 30px;
+  translate: -50%;
+  border: 2px solid #ffca50;
+  background: #ffb92827;
+}
+.twist-track i::before,
+.twist-track i::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  border: 5px solid transparent;
+}
+.twist-track i::before {
+  top: 0;
+  border-top-color: #ffca50;
+}
+.twist-track i::after {
+  bottom: 0;
+  border-bottom-color: #ffca50;
+}
+.twist-note,
+.twist-track em {
+  position: absolute;
+  top: 50%;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  font: bold clamp(20px, 3.8dvh, 30px)/1 sans-serif;
+  text-shadow: 0 2px #100e20;
+}
+.twist-track em {
+  left: 60%;
+  white-space: nowrap;
+  font: 22px/1 var(--font-term);
+}
+.twist-note.linked {
+  border: 1px solid #ffdb74;
+  background: #261431;
+  font-size: 20px;
+}
+.twist-note.linked b + b::before {
+  content: "+";
+  font: 14px var(--font-term);
+  color: #ffdb74;
+}
+.twist-pads {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  padding: 1px;
+}
+.twist-pads button {
+  min-height: 44px;
+  min-width: 44px;
+  touch-action: none;
+  user-select: none;
+  cursor: pointer;
+  font: bold 24px/1 sans-serif;
+  background: #211a30;
+  border: 1px solid #5d4863;
+  box-shadow: inset 0 -3px currentColor;
+}
+.twist-pads button:active {
+  background: #62455b;
+}
+.twist-start {
+  position: absolute;
+  left: 50%;
+  bottom: calc(50px + 1%);
+  translate: -50%;
+  font: clamp(8px, 1.35dvh, 13px)/1 var(--font-pixel);
+  padding: 12px 14px;
+  white-space: nowrap;
+  cursor: pointer;
+  background: #841a31;
+  color: #fff4ab;
+  border: 2px solid #ffd06a;
+  box-shadow: 0 3px #100e1e;
+}
+@media (pointer: coarse), (max-width: 900px) {
+  .twist-strip.player-2 {
+    rotate: 180deg;
+  }
+}
+@media (max-width: 660px) and (orientation: portrait) {
+  .twist-strip {
+    grid-template-columns: 100px 1fr;
+    font-size: 18px;
+  }
+  .twist-track {
+    height: 38px;
+  }
+  .twist-pads {
+    grid-column: span 2;
+  }
+  .twist-start {
+    bottom: 90px;
+  }
+  .twist-clock {
+    flex-direction: column;
+    font-size: 16px;
+    gap: 0;
+  }
+  .twist-switches > div:last-child {
+    gap: 3px;
+  }
+  .twist-screen:has(.twist-start) .twist-pads {
+    display: none;
+  }
+  .twist-screen .twist-start {
+    bottom: 42px;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .cabinet[data-game="twist-contest"]:has(.dance-contest) {
+    max-width: 100%;
+  }
+  .cabinet[data-game="twist-contest"] main > .dance-contest.pixel-panel {
+    padding: 0;
+    gap: 1px;
+  }
+  .twist-strip {
+    grid-template-columns: 104px 1fr 188px;
+    font-size: 18px;
+  }
+  .twist-screen:has(.twist-start) .twist-strip {
+    display: none;
+  }
+  .twist-start {
+    bottom: 2px;
+    padding-block: 9px;
+  }
+}
+/* On a sideways phone, dock each thumb pad at its player's end. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .twist-screen .twist-strip {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    translate: 0 -50%;
+    width: 24%;
+    max-width: 192px;
+    grid-template-columns: 100%;
+    background: #100e1ee8;
+    border: 1px solid #765365;
+  }
+  .twist-strip.player-2 {
+    left: 0;
+    rotate: 180deg;
+  }
+  .twist-strip.player-1 {
+    right: 0;
+  }
+  .twist-strip .twist-pads {
+    grid-template-columns: 1fr 1fr;
+  }
+  .twist-strip .twist-track {
+    height: 36px;
+  }
+  .twist-strip .twist-points {
+    line-height: 1;
+    font-size: 17px;
+  }
+  .twist-strip .twist-note.linked {
+    font-size: 16px;
+  }
+}
+
+.twist-points .twist-streak {
+  grid-column: span 2;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.twist-points {
+  line-height: 0.9;
+}
+@media (max-width: 660px) and (orientation: portrait) {
+  .twist-points {
+    line-height: 0.77;
+  }
+}

@@ -1,4 +1,7 @@
+import { COSTUME } from "./sprites";
+
 const PALETTE: Record<string, string> = {
+  ...COSTUME,
   w: "var(--px-white)",
   n: "var(--px-gray)",
   k: "var(--px-black)",
