@@ -1,0 +1,88 @@
+// Offsets from the left edge of the goal girder. The centre stays open for Dad.
+export const family = [
+  {
+    name: "Mom",
+    offset: 0,
+    rows: [
+      "..hhhh..",
+      ".hhhhhh.",
+      ".hhssss.",
+      ".hsksks.",
+      "..ssss..",
+      ".ppsspp.",
+      ".pppppp.",
+      ".spppps.",
+      ".spppps.",
+      ".pppppp.",
+      "..jjjj..",
+      "..j..j..",
+      ".ww..ww.",
+    ],
+  },
+  {
+    name: "Daughter",
+    offset: 9,
+    rows: [
+      "...aaaa..",
+      "..aaaaaa.",
+      ".aaasssa.",
+      ".aasksks.",
+      ".aassssa.",
+      ".aawsswa.",
+      ".aawwwwaa",
+      ".aswwwwsa",
+      ".aswwwwsa",
+      "..wwwwww.",
+      "..jjjjjj.",
+      "..jj..jj.",
+      "..jj..jj.",
+      "..jj..jj.",
+      "..ww..ww.",
+    ],
+  },
+  {
+    name: "Brother",
+    offset: 30,
+    rows: [
+      "..aa..aa..",
+      ".aaaaaaaa.",
+      "aaaaaaaaaa",
+      ".aaaaaaaa.",
+      "aaaassaaaa",
+      ".askskssa.",
+      "..ssssss..",
+      ".cccssccc.",
+      ".ccckkccc.",
+      ".cccccccc.",
+      ".sccccccs.",
+      "..cccccc..",
+      "..hhhhhh..",
+      "..hh..hh..",
+      "..hh..hh..",
+      "..hh..hh..",
+      ".www..www.",
+    ],
+  },
+  {
+    name: "Younger sister",
+    offset: 41,
+    rows: [
+      ".tt.tt.",
+      "ttttttt",
+      ".tsssst",
+      "tskskst",
+      ".tssst.",
+      "ttyyytt",
+      ".tyyyt.",
+      ".syyys.",
+      "..bbb..",
+      "..b.b..",
+      ".ww.ww.",
+    ],
+  },
+] as const;
+
+// Three little hops during the existing level-clear pause, in canvas pixels.
+export function reunionLift(remaining: number) {
+  return Math.round(4 * Math.abs(Math.sin((remaining * Math.PI) / 0.6)));
+}

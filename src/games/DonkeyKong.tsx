@@ -1,3 +1,4 @@
+import { family, reunionLift } from "./donkeyKong/family";
 import { cameraTop, viewHeight } from "./donkeyKong/camera";
 import { MAN, CHAIR, COSTUME } from "./shared/sprites";
 import { GamePanel, type Controls } from "./shared/GamePanel";
@@ -46,23 +47,8 @@ const KONG = [
   "..yyyyy..yyyyy..",
 ];
 
-const PRINCESS = [
-  "..zzzz..",
-  ".zzzzzz.",
-  ".zwkwkz.",
-  ".zwwwwz.",
-  "z.wwww.z",
-  "..pppp..",
-  ".pppppp.",
-  "w.pppp.w",
-  "..pppp..",
-  ".pppppp.",
-  "pppppppp",
-  "..w..w..",
-];
-
 interface Palette {
-  z: string;
+  a: string;
   j: string;
   s: string;
   h: string;
@@ -82,7 +68,7 @@ function readPalette(): Palette {
   const token = (name: string) => css.getPropertyValue(name).trim();
   return {
     ...COSTUME,
-    z: "#101016",
+    a: "#99552f",
     b: token("--neon-blue"),
     y: token("--neon-yellow"),
     o: token("--neon-orange"),
@@ -153,7 +139,12 @@ function draw(
   ctx.drawImage(stage, 0, 0);
 
   const goal = FLOORS[GOAL_FLOOR];
-  if (goal) sprite(ctx, PRINCESS, goal.xb - 14, goal.ya - PRINCESS.length, p);
+  const hop = state.phase === "clear" ? reunionLift(state.wait) : 0;
+  if (goal) {
+    for (const { rows, offset } of family) {
+      sprite(ctx, rows, goal.xa + offset, goal.ya - rows.length - hop, p);
+    }
+  }
 
   // Kong lifts a little just before each throw.
   const lift = state.phase === "playing" && state.spawn < 0.35 ? 1 : 0;
@@ -171,7 +162,7 @@ function draw(
       ctx,
       stepping ? HERO_STEP : MAN,
       Math.round(hero.x) - 5,
-      Math.round(hero.y) - MAN.length,
+      Math.round(hero.y) - MAN.length - hop,
       p,
       hero.face < 0,
     );
@@ -336,7 +327,7 @@ export default function DonkeyKong({ game: meta, setScore }: GameProps) {
     <GamePanel
       instructions={
         <p className="max-w-sm text-center text-xs text-muted-foreground">
-          Climb the ladders to reach the top before the bonus runs down. Jump a wooden chair for
+          Climb the ladders to reach your family before the bonus runs down. Jump a wooden chair for
           100. Hold ▲ next to a ladder to climb; tap JUMP or the playfield to jump. Keys: arrows or
           WASD, space to jump. Use − and + to jump to a harder level.
         </p>
@@ -369,7 +360,7 @@ export default function DonkeyKong({ game: meta, setScore }: GameProps) {
             ref={canvasRef}
             width={W}
             height={visible}
-            aria-label="Chair Hopper stage. Climb to the top."
+            aria-label="Chair Hopper stage. Help Dad climb to Mom, Daughter, Brother and Younger Sister."
             className="block h-auto w-full touch-none border-[3px] border-border select-none"
             style={{ imageRendering: "pixelated", aspectRatio: `${W} / ${visible}` }}
             onPointerDown={pressJump}
@@ -388,7 +379,7 @@ export default function DonkeyKong({ game: meta, setScore }: GameProps) {
               )}
               {hud.phase === "clear" && (
                 <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
-                  YOU MADE IT!
+                  FAMILY REUNITED!
                 </p>
               )}
               {hud.phase === "over" && (
