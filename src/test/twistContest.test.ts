@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  BEAT,
   HIT_WINDOW,
   winner,
   SYNC_WINDOW,
@@ -16,11 +17,11 @@ import {
 } from "@/games/twistContest/engine";
 
 describe("Twist Contest", () => {
-  it("provides 48 beats at three selectable tempos", () => {
+  it("provides 48 prompts at three selectable densities", () => {
     const slow = createState(1);
     const fast = createState(3);
     expect(slow.notes).toHaveLength(48);
-    expect(slow.notes[1]!.time - slow.notes[0]!.time).toBeCloseTo(0.88);
+    expect(slow.notes[1]!.time - slow.notes[0]!.time).toBeCloseTo(2 * BEAT);
     expect(fast.duration).toBeLessThan(slow.duration);
     expect(createState(99).level).toBe(3);
   });

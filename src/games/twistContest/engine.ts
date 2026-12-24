@@ -1,6 +1,9 @@
 export type Lane = 0 | 1 | 2 | 3;
 export const MAX_LEVEL = 3;
 export const NOTE_COUNT = 48;
+export const BEAT = 60 / 128;
+export const LEAD_IN = 2;
+export const LOOP_BEATS = 64;
 export const HIT_WINDOW = 0.18;
 export const PERFECT_WINDOW = 0.075;
 export const SYNC_WINDOW = 0.09;
@@ -62,8 +65,10 @@ export interface State {
   current: number;
 }
 
-// Both players share a chart. Each completed eight-count phrase adds a new
-// pattern, while elapsed contest time gradually shortens the interval.
+// Each phrase fills more of the quarter-note grid without changing the song tempo.
+// The order distributes the remaining rests across each eight-step phrase.
+const REST_ORDER = [1, 4, 2, 6, 0, 5, 3, 7];
+const REST_COUNTS = [8, 7, 6, 4, 2, 1, 0, 0];
 type Prompt = Lane | [0 | 3, 1 | 2];
 const PHRASES: readonly Prompt[][] = [
   [0, 1, 3, 2, 0, 1, 3, 2],
@@ -76,15 +81,15 @@ const PHRASES: readonly Prompt[][] = [
 
 function chart(level: number): Note[] {
   const notes: Note[] = [];
-  let time = 2;
+  let beat = 0;
   for (const [sequence, pattern] of PHRASES.entries()) {
     const difficulty = level + sequence;
-    for (const prompt of pattern) {
+    for (const [index, prompt] of pattern.entries()) {
+      const time = LEAD_IN + beat * BEAT;
       const pair = Array.isArray(prompt);
       const arrows = pair ? { lane: prompt[0], partner: prompt[1] } : { lane: prompt };
       notes.push({ ...arrows, time, difficulty, travel: 1.55 - 0.09 * (difficulty - 1) });
-      time +=
-        Math.max(0.42, 0.88 - 0.05 * (difficulty - 1) - 0.006 * (time - 2)) + (pair ? 0.1 : 0);
+      beat += REST_ORDER[index]! < REST_COUNTS[difficulty - 1]! ? 2 : 1;
     }
   }
   return notes;

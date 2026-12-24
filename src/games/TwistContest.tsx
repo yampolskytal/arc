@@ -4,8 +4,11 @@ import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LevelPicker } from "./shared/LevelPicker";
 import type { GameProps } from "./types";
+import { SongClock } from "./twistContest/song";
 import { Diner, GoldenTrophy } from "./twistContest/art";
 import {
+  BEAT,
+  LEAD_IN,
   MAX_LEVEL,
   MISS_LIMIT,
   eliminated,
@@ -40,49 +43,49 @@ export default function TwistContest({ setScore }: GameProps) {
   const [initial] = useState(() => createState());
   const state = useRef(initial);
   const [, redraw] = useState(0);
-  const clock = useRef(0);
+  const [song] = useState(() => new SongClock());
   const scoreSetter = useRef(setScore);
   scoreSetter.current = setScore;
   const { enabled: soundOn } = useSound();
-  const playedBeat = useRef(-1);
 
   const sync = useCallback(() => {
-    const now = performance.now();
     const contest = state.current;
     if (contest.phase === "playing") {
       const [a, b] = contest.players;
       const misses = a.misses + b.misses;
-      advance(contest, (now - clock.current) / 1000);
-      if (a.misses + b.misses > misses) playSound("miss");
+      advance(contest, song.read() - contest.time);
+      if (contest.phase !== "playing") song.stop();
+      else if (a.misses + b.misses > misses) playSound("miss", 0.45);
     }
-    clock.current = now;
-  }, []);
+  }, [song]);
   const press = useCallback(
     (id: 0 | 1, lane: Lane) => {
       const contest = state.current;
-      if (contest.phase !== "playing" || (id === 1 && contest.solo)) return;
+      if (song.paused || contest.phase !== "playing" || (id === 1 && contest.solo)) return;
       sync();
       const previous = contest.players[id].score;
       const player = contest.players[id];
       const hits = player.hits,
         misses = player.misses;
       hit(contest, id, lane);
-      if (player.hits > hits) playSound(player.combo % 5 === 0 ? "award" : "collect");
-      else if (player.misses > misses) playSound("miss");
+      if (contest.phase !== "playing") song.stop();
+      else if (player.hits > hits && player.combo % 5 === 0) playSound("award", 0.65);
+      else if (player.misses > misses || player.judgment === "OFF BEAT") playSound("miss", 0.45);
       if (contest.players[id].score !== previous)
         scoreSetter.current(Math.max(...contest.players.map((p) => p.score)));
       redraw((n) => n + 1);
     },
-    [sync],
+    [sync, song],
   );
   const load = (level: number, solo: boolean) => {
     state.current = createState(level, solo);
-    playedBeat.current = -1;
+    song.stop();
     setScore(0);
     redraw((n) => n + 1);
   };
   const begin = () => {
-    clock.current = performance.now();
+    if (state.current.phase !== "ready") return;
+    song.start();
     start(state.current);
     redraw((n) => n + 1);
   };
@@ -92,15 +95,23 @@ export default function TwistContest({ setScore }: GameProps) {
   };
   const keyboard = useRef<Controls | null>(null);
   useEffect(() => {
+    song.preload();
+    const help = document.querySelector("#how-to-play");
+    const pauseChanged = () => {
+      if (state.current.phase !== "playing") return;
+      if (document.hidden || help?.hasAttribute("open")) song.pause();
+      else song.resume();
+    };
+    const observer = new MutationObserver(pauseChanged);
+    if (help) observer.observe(help, { attributes: true, attributeFilter: ["open"] });
+    document.addEventListener("visibilitychange", pauseChanged);
+    const leave = () => song.pause();
+    window.addEventListener("pagehide", leave);
+    window.addEventListener("pageshow", pauseChanged);
     let frame = 0;
     const tick = () => {
-      if (state.current.phase === "playing") {
+      if (state.current.phase === "playing" && !song.paused) {
         sync();
-        const beat = state.current.current;
-        if (state.current.phase === "playing" && beat !== playedBeat.current) {
-          playedBeat.current = beat;
-          playSound("beat");
-        }
         redraw((n) => n + 1);
       }
       frame = requestAnimationFrame(tick);
@@ -114,10 +125,15 @@ export default function TwistContest({ setScore }: GameProps) {
     };
     keyboard.current = { down: key };
     return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", pauseChanged);
+      window.removeEventListener("pagehide", leave);
+      window.removeEventListener("pageshow", pauseChanged);
+      song.stop();
       cancelAnimationFrame(frame);
       keyboard.current = null;
     };
-  }, [press, sync]);
+  }, [press, sync, song]);
 
   const game = state.current;
 
@@ -212,12 +228,12 @@ export default function TwistContest({ setScore }: GameProps) {
     <GamePanel
       instructions={
         <p className="text-center text-xs leading-relaxed text-muted-foreground">
-          Hit each arrow as it crosses the gold marker. P1 dances on the left, P2 on the right. P1:
-          arrow keys; P2: WASD, or tap your own four arrows. Two players hold opposite ends of one
-          phone. Perfect hits score 100, good hits 60, plus combo bonuses. The high score is the
-          best individual score. Level − / + changes the starting difficulty. Linked arrows need
-          both keys within 90 ms. Seven consecutive misses eliminate you. Each pair scores once,
-          using the less accurate press.
+          Follow the beat and hit each arrow at the gold marker. Open help to pause. P1 dances on
+          the left, P2 on the right. P1: arrow keys; P2: WASD, or tap your own four arrows. Two
+          players hold opposite ends of one phone. Perfect hits score 100, good hits 60, plus combo
+          bonuses. The high score is the best individual score. Level − / + changes the starting
+          difficulty. Linked arrows need both keys within 90 ms. Seven consecutive misses eliminate
+          you. Each pair scores once, using the less accurate press.
         </p>
       }
       controls={keyboard}
@@ -242,7 +258,11 @@ export default function TwistContest({ setScore }: GameProps) {
         <div className="twist-clock">
           <span data-testid="twist-difficulty">STAGE {difficulty}</span>
           <span data-testid="twist-time">
-            {game.phase === "ready" ? "48 BEATS" : `${Math.ceil(game.duration - game.time)}s`}
+            {game.phase === "ready"
+              ? "48 BEATS"
+              : game.phase === "playing" && game.time < LEAD_IN
+                ? Math.ceil(LEAD_IN - game.time)
+                : `${Math.ceil(game.duration - game.time)}s`}
           </span>
         </div>
         <div className="flex gap-2">
@@ -265,7 +285,15 @@ export default function TwistContest({ setScore }: GameProps) {
           </button>
         </div>
       </div>
-      <div className="twist-screen">
+      <div
+        className="twist-screen"
+        style={{
+          ["--pulse" as string]:
+            game.phase === "playing" && game.time >= LEAD_IN
+              ? Math.max(0, 1 - ((game.time - LEAD_IN) % BEAT) / 0.18) * 0.14
+              : 0,
+        }}
+      >
         {!game.solo && side(1)}
         <Diner
           one={poseAt(game.players[0].motion, game.time)}

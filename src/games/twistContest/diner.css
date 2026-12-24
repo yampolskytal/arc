@@ -264,3 +264,14 @@
     line-height: 0.77;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .twist-stage::after {
+    content: "";
+    position: absolute;
+    inset: 64% 0 0;
+    background: var(--neon-yellow);
+    opacity: var(--pulse, 0);
+    pointer-events: none;
+  }
+}

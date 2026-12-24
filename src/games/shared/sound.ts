@@ -155,7 +155,7 @@ function priority(id: Sound) {
   if (["award", "power", "clear", "boss", "hit", "check"].includes(id)) return 2;
   return ["tick", "shoot", "beat", "climb", "pellet", "menu"].includes(id) ? 0 : 1;
 }
-export function playSound(id: Sound) {
+export function playSound(id: Sound, level = 1) {
   const ctx = context,
     bus = master;
   if (
@@ -168,7 +168,8 @@ export function playSound(id: Sound) {
     (ctx.state !== "running" && performance.now() - resumeAt > 200)
   )
     return;
-  const [from, to, ms, interval, volume, type] = patches[id];
+  const [from, to, ms, interval, peak, type] = patches[id];
+  const volume = peak * Math.min(1, Math.max(0, level));
   const time = performance.now(),
     rank = priority(id);
   if (time - (recent.get(id) ?? -Infinity) < interval) return;
@@ -244,4 +245,10 @@ export function playSound(id: Sound) {
   } catch {
     voice.stop();
   }
+}
+
+// A game-owned track can share the unlocked context and the arcade volume.
+// The game owns its source nodes and stops them when its round ends.
+export function arcadeOutput() {
+  return context?.state === "running" ? master : undefined;
 }
