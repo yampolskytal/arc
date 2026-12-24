@@ -1,3 +1,4 @@
+import { playSound } from "./shared/sound";
 import { ResultTitle, Burst } from "./shared/Celebration";
 import { PixelIcon } from "./shared/PixelIcon";
 import { GamePanel } from "./shared/GamePanel";
@@ -132,6 +133,10 @@ export default function Chess({ game: meta, score, setScore }: GameProps) {
 
   const play = (move: { from: string; to: string; promotion?: string }) => {
     const played = game.move(move);
+    if (!game.isGameOver())
+      playSound(
+        played.promotion ? "power" : game.isCheck() ? "check" : played.captured ? "brick" : "lock",
+      );
     const capture = played.isEnPassant()
       ? played.to[0]! + played.from[1]!
       : played.captured

@@ -1,3 +1,4 @@
+import { installAudio } from "@/games/shared/sound";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -85,7 +86,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "description", content: "A retro pixel-art arcade of classic-style browser games." },
       { name: "author", content: "Lovable" },
       { property: "og:title", content: "Pavel's Arcade" },
-      { property: "og:description", content: "A retro pixel-art arcade of classic-style browser games." },
+      {
+        property: "og:description",
+        content: "A retro pixel-art arcade of classic-style browser games.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },
@@ -125,6 +129,7 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
+  useEffect(installAudio, []);
   const { queryClient } = Route.useRouteContext();
 
   return (

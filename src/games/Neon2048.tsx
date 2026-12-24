@@ -1,3 +1,4 @@
+import { playSound } from "./shared/sound";
 import { ResultTitle, Milestone, Burst } from "./shared/Celebration";
 import { mergeEffects } from "./neon2048/celebration";
 import { GamePanel, type Controls } from "./shared/GamePanel";
@@ -35,9 +36,11 @@ export default function Neon2048({ game, setScore }: GameProps) {
   const [effects, setEffects] = useState<ReturnType<typeof mergeEffects>>(null);
   const publish = useCallback((next: State, direction?: Direction) => {
     if (next === current.current) return;
-    setEffects(
-      direction && current.current ? mergeEffects(current.current, next, direction) : null,
-    );
+    const merge =
+      direction && current.current ? mergeEffects(current.current, next, direction) : null;
+    if (direction && next.phase === "playing")
+      playSound(merge?.message ? "award" : merge ? "collect" : "tick");
+    setEffects(merge);
     current.current = next;
     setState(next);
     scoreSetter.current(next.score);

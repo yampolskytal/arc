@@ -1,3 +1,4 @@
+import { playSound, useSound, toggleSound } from "./shared/sound";
 import { ResultTitle, Milestone } from "./shared/Celebration";
 import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState } from "react";
@@ -44,9 +45,7 @@ export default function RoadHopper({ game, score, setScore }: GameProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const state = useRef<State>(createState());
   const [hud, setHud] = useState<Hud>(() => readHud(state.current));
-  const [sound, setSound] = useState(false);
-  const soundOn = useRef(false);
-  const audio = useRef<AudioContext | null>(null);
+  const { enabled: sound } = useSound();
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
   const move = (dir: Direction) => {
     hop(state.current, dir);
@@ -64,19 +63,6 @@ export default function RoadHopper({ game, score, setScore }: GameProps) {
     state.current.phase = "playing";
     setHud(readHud(state.current));
   };
-  const toggleSound = () => {
-    soundOn.current = !soundOn.current;
-    setSound(soundOn.current);
-    if (soundOn.current) {
-      try {
-        audio.current ??= new AudioContext();
-        void audio.current.resume().catch(() => {});
-      } catch {
-        soundOn.current = false;
-        setSound(false);
-      }
-    }
-  };
   const keyboard = useRef<Controls | null>(null);
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
@@ -87,31 +73,6 @@ export default function RoadHopper({ game, score, setScore }: GameProps) {
       frame = 0,
       shown = "",
       sent = -1;
-    const bleep = (kind: NonNullable<State["sound"]>) => {
-      const a = audio.current;
-      if (!soundOn.current || !a || a.state !== "running") return;
-      const notes =
-        kind === "hop"
-          ? [440]
-          : kind === "bonus"
-            ? [660, 880]
-            : kind === "couch"
-              ? [523, 659, 784, 1046]
-              : [130, 90];
-      notes.forEach((freq, i) => {
-        const o = a.createOscillator(),
-          g = a.createGain(),
-          t = a.currentTime + i * 0.07;
-        o.type = "square";
-        o.frequency.value = freq;
-        g.gain.setValueAtTime(0.035, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-        o.connect(g);
-        g.connect(a.destination);
-        o.start(t);
-        o.stop(t + 0.1);
-      });
-    };
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
       const dt = Math.min((now - last) / 1000, 0.035);
@@ -119,7 +80,10 @@ export default function RoadHopper({ game, score, setScore }: GameProps) {
       const s = state.current;
       if (!document.hidden) step(s, dt);
       if (s.sound) {
-        bleep(s.sound);
+        if (s.phase === "playing")
+          playSound(
+            ({ hop: "jump", bonus: "collect", couch: "award", crash: "hit" } as const)[s.sound],
+          );
         s.sound = null;
       }
       draw(ctx, s, now / 1000, reduced);
@@ -163,12 +127,6 @@ export default function RoadHopper({ game, score, setScore }: GameProps) {
       keyboard.current = null;
     };
   }, [setScore]);
-  useEffect(
-    () => () => {
-      void audio.current?.close().catch(() => {});
-    },
-    [],
-  );
   const controls: { dir: Direction; glyph: string }[] = [
     { dir: "up", glyph: "▲" },
     { dir: "left", glyph: "◀" },

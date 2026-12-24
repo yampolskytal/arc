@@ -1,3 +1,5 @@
+import { SoundControls } from "@/games/shared/SoundControls";
+import { playSound } from "@/games/shared/sound";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import dinerCover from "@/games/twistContest/cover.png";
 import { PixelIcon } from "@/games/shared/PixelIcon";
@@ -53,7 +55,10 @@ function Index() {
 
   return (
     <div className="mx-auto min-h-dvh w-full max-w-5xl px-3 pb-16 pt-8 sm:px-6 sm:pt-12">
-      <header className="flex flex-col items-center gap-6 text-center">
+      <header className="relative flex flex-col items-center gap-6 text-center">
+        <div className="absolute right-0 -top-3">
+          <SoundControls compact />
+        </div>
         <p className="font-term text-xl tracking-widest text-neon-yellow">
           <span className="blink">▶</span> INSERT COIN
         </p>
@@ -65,6 +70,7 @@ function Index() {
             const active = f.id === "all" ? !cat : cat === f.id;
             return (
               <Link
+                onClick={() => playSound("menu")}
                 key={f.id}
                 to="/"
                 activeOptions={{ exact: true }}
@@ -91,6 +97,7 @@ function Index() {
                   to="/play/$gameId"
                   params={{ gameId: game.id }}
                   className="arcade-tile"
+                  onClick={() => playSound("menu")}
                   style={{ ["--tile" as string]: `var(--neon-${game.color})` }}
                 >
                   {game.players === 2 && (

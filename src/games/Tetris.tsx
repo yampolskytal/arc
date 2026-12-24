@@ -1,3 +1,4 @@
+import { playSound } from "./shared/sound";
 import { ResultTitle, Milestone } from "./shared/Celebration";
 import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState } from "react";
@@ -158,9 +159,7 @@ export default function Tetris({ game: meta, score, setScore }: GameProps) {
   const act = (key: Hold) => {
     const state = stateRef.current;
     if (!state) return;
-    if (key === "left") move(state, -1);
-    else if (key === "right") move(state, 1);
-    else softDrop(state);
+    if (key === "down" ? softDrop(state) : move(state, key === "left" ? -1 : 1)) playSound("tick");
   };
 
   const press = (key: Hold) => {
@@ -174,14 +173,22 @@ export default function Tetris({ game: meta, score, setScore }: GameProps) {
   };
   const turn = (dir: 1 | -1 = 1) => {
     started.current = true;
-    if (stateRef.current) rotate(stateRef.current, dir);
+    if (stateRef.current && rotate(stateRef.current, dir)) playSound("rotate");
   };
+  function withLockSound(state: State, action: () => void) {
+    const { piece, lines } = state;
+    action();
+    if (piece === state.piece || state.phase === "over") return;
+    const count = state.lines - lines;
+    playSound(count === 4 ? "award" : count > 1 ? "clear" : count ? "power" : "lock");
+  }
   const slam = () => {
     if (!started.current) {
       started.current = true;
       return;
     }
-    if (stateRef.current) hardDrop(stateRef.current);
+    const state = stateRef.current;
+    if (state) withLockSound(state, () => hardDrop(state));
   };
 
   // Keep the newest handlers reachable from the long-lived loop and key listener.
@@ -220,7 +227,7 @@ export default function Tetris({ game: meta, score, setScore }: GameProps) {
           }
           held.current[key] = wait;
         }
-        step(state, dt);
+        withLockSound(state, () => step(state, dt));
       }
       if (state.score !== sentScore) {
         sentScore = state.score;

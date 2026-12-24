@@ -1,3 +1,4 @@
+import { playSound } from "./shared/sound";
 import { ResultTitle } from "./shared/Celebration";
 import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState } from "react";
@@ -50,6 +51,7 @@ export default function WordGuess({ game, score, setScore }: GameProps) {
   };
 
   const reject = (text: string) => {
+    playSound("miss");
     setMessage(text);
     setShake((n) => n + 1);
   };
@@ -65,7 +67,10 @@ export default function WordGuess({ game, score, setScore }: GameProps) {
       return;
     }
     if (key !== "enter") {
-      if (current.length < WORD_LENGTH) setCurrent(current + key);
+      if (current.length < WORD_LENGTH) {
+        setCurrent(current + key);
+        playSound("tick");
+      }
       setMessage("");
       return;
     }
@@ -84,6 +89,7 @@ export default function WordGuess({ game, score, setScore }: GameProps) {
       setStatus("lost");
       setMessage(`The word was ${answer.toUpperCase()}`);
     } else {
+      playSound([...current].some((letter, i) => answer[i] === letter) ? "collect" : "miss");
       setMessage("");
     }
   };

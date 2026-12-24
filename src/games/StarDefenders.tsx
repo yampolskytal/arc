@@ -1,3 +1,4 @@
+import { playSound } from "./shared/sound";
 import { ResultTitle, Milestone } from "./shared/Celebration";
 import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
@@ -334,8 +335,15 @@ export default function StarDefenders({ game: meta, score, setScore }: GameProps
 
       if (started.current && state.phase === "playing") {
         const k = keys.current;
-        const wave = state.wave;
+        const { wave, score, lives, impacts } = state;
+        const cooldown = state.player.cooldown;
         step(state, dt, { move: (k.right ? 1 : 0) - (k.left ? 1 : 0), fire: true }, Math.random);
+        if (state.lives < lives) playSound("hit");
+        else if (wave !== state.wave)
+          playSound(state.boss ? "boss" : wave % 5 === 0 ? "award" : "clear");
+        else if (state.score > score) playSound("blast");
+        else if (state.impacts !== impacts) playSound("brick");
+        else if (state.player.cooldown > cooldown) playSound("shoot");
         if (wave !== state.wave)
           setEvent({ label: wave % 5 === 0 ? "BOSS DEFEATED!" : `WAVE ${wave} CLEAR!`, id: wave });
       }
@@ -398,6 +406,7 @@ export default function StarDefenders({ game: meta, score, setScore }: GameProps
 
   return (
     <GamePanel
+      startCue={hud.wave % 5 === 0 ? "boss" : "start"}
       instructions={
         <p className="max-w-sm text-center text-xs text-muted-foreground">
           Your X-wing fires red lasers automatically. Slide to aim, or use ◀ ▶ / arrow keys. Defend

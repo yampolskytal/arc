@@ -48,6 +48,8 @@ export interface World {
 }
 
 export interface StepResult {
+  bounce?: "wall" | "paddle";
+  caught?: Power;
   lives: number;
   destroyed: number;
   /** The ball fell past the paddle. */
@@ -169,6 +171,7 @@ const names = {
   slow: "SLOW MOTION",
 };
 function collect(w: World, kind: Power, result: StepResult) {
+  result.caught = kind;
   w.notice = names[kind] + "!";
   w.noticeTime = 1;
   if (kind === "life") result.lives++;
@@ -245,9 +248,11 @@ function tick(world: World, ball: Ball, h: number, result: StepResult) {
   let nx = ball.x + ball.vx * h;
   if (nx < 0) {
     nx = 0;
+    result.bounce ??= "wall";
     ball.vx = Math.abs(ball.vx);
   } else if (nx > W - BALL) {
     nx = W - BALL;
+    result.bounce ??= "wall";
     ball.vx = -Math.abs(ball.vx);
   }
   const side = touched(world, nx, ball.y);
@@ -262,6 +267,7 @@ function tick(world: World, ball: Ball, h: number, result: StepResult) {
   let ny = ball.y + ball.vy * h;
   if (ny < 0) {
     ny = 0;
+    result.bounce ??= "wall";
     ball.vy = Math.abs(ball.vy);
   }
   const above = touched(world, ball.x, ny);
@@ -278,6 +284,7 @@ function tick(world: World, ball: Ball, h: number, result: StepResult) {
     const offset = (ball.x + BALL / 2 - world.paddleX) / (paddleWidth(world) / 2 + BALL / 2);
     if (bottom >= PADDLE_Y && bottom <= PADDLE_Y + PADDLE_H + 3 && Math.abs(offset) <= 1) {
       // Where the ball lands on the paddle decides the angle it leaves at.
+      result.bounce = "paddle";
       const angle = offset * MAX_ANGLE;
       ball.vx = world.speed * Math.sin(angle);
       ball.vy = -world.speed * Math.cos(angle);

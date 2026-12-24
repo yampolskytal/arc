@@ -1,3 +1,4 @@
+import { playSound } from "./shared/sound";
 import { ResultTitle } from "./shared/Celebration";
 import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
@@ -179,7 +180,11 @@ export default function Paddle({ game: meta, setScore }: GameProps) {
         state.p1x = clampPaddle(state.p1x + (cpu ? k.p1 || k.p2 : k.p1) * KEY_SPEED * dt);
         if (cpu) moveCpu(state, dt);
         else state.p2x = clampPaddle(state.p2x + k.p2 * KEY_SPEED * dt);
+        const { rally, points } = state;
+        const total = points[0] + points[1];
         step(state, dt);
+        if (state.points[0] + state.points[1] > total) playSound("collect");
+        else if (state.rally > rally) playSound("paddle");
       }
       if (state.bestRally !== sentScore) {
         sentScore = state.bestRally;

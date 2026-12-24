@@ -1,3 +1,4 @@
+import { playSound } from "./shared/sound";
 import { ResultTitle, Milestone } from "./shared/Celebration";
 import { mouth } from "./pacMan/mouth";
 import { GamePanel, type Controls } from "./shared/GamePanel";
@@ -245,7 +246,7 @@ export default function PacMan({ game: meta, score, setScore }: GameProps) {
       if (!state) return;
 
       if (started.current) {
-        const { level, fright, combo } = state;
+        const { level, fright, combo, score, lives } = state;
         step(state, dt, Math.random);
         const label =
           state.level > level
@@ -255,6 +256,10 @@ export default function PacMan({ game: meta, score, setScore }: GameProps) {
               : state.fright > fright
                 ? "POWER!"
                 : "";
+        if (state.lives < lives) playSound("hit");
+        else if (label)
+          playSound(label === "POWER!" ? "power" : label === "GHOST!" ? "ghost" : "award");
+        else if (state.score > score) playSound("pellet");
         if (label) setEvent({ label, id: state.score });
       }
       if (state.score !== sentScore) {

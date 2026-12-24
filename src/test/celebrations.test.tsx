@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import * as sound from "@/games/shared/sound";
 import Chess from "@/games/Chess";
 import Neon2048 from "@/games/Neon2048";
 import Tetris from "@/games/Tetris";
@@ -19,6 +20,7 @@ it.each(["LINE CLEAR!", "DOUBLE!", "TRIPLE!", "TETRIS!"])(
   "shows one %s for the rows removed by a hard drop",
   (label) => {
     const count = ["LINE CLEAR!", "DOUBLE!", "TRIPLE!", "TETRIS!"].indexOf(label) + 1;
+    const cue = vi.spyOn(sound, "playSound");
     const state = blocks.createState();
     for (const row of state.board.slice(-count)) {
       row.fill(1);
@@ -42,6 +44,8 @@ it.each(["LINE CLEAR!", "DOUBLE!", "TRIPLE!", "TETRIS!"])(
     const toast = screen.getByText(label);
     act(() => tick(performance.now() + 32));
     expect(screen.getByText(label)).toBe(toast);
+    const expected = count === 4 ? "award" : count > 1 ? "clear" : "power";
+    expect(cue.mock.calls.filter(([id]) => id === expected)).toHaveLength(1);
   },
 );
 

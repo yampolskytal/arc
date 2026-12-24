@@ -1,3 +1,4 @@
+import { playSound } from "./shared/sound";
 import { ResultTitle } from "./shared/Celebration";
 import { GamePanel } from "./shared/GamePanel";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -115,6 +116,7 @@ function GlobeGame({ game, score, setScore }: GameProps) {
   const guess = (country: Country) => {
     if (finished) return;
     if (guessed.has(country.code)) {
+      playSound("miss");
       setMessage(`Already tried ${country.name}`);
       return;
     }
@@ -130,6 +132,13 @@ function GlobeGame({ game, score, setScore }: GameProps) {
       setStatus("lost");
       setMessage(`It was ${answer.name}`);
     } else {
+      playSound(
+        distanceKm(country, answer) < 500
+          ? "power"
+          : next.length === HINT_AFTER
+            ? "collect"
+            : "lock",
+      );
       setMessage(next.length === HINT_AFTER ? "Hint unlocked!" : "");
       inputRef.current?.focus();
     }
@@ -280,6 +289,7 @@ function GlobeGame({ game, score, setScore }: GameProps) {
               ref={inputRef}
               value={query}
               onChange={(event) => {
+                playSound("tick");
                 setQuery(event.target.value);
                 setMessage("");
               }}

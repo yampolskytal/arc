@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+import { playSound } from "./sound";
 import type { ReactNode } from "react";
 import "./celebration.css";
 
@@ -21,6 +23,12 @@ export function ResultTitle({
   children: ReactNode;
   detail?: ReactNode;
 }) {
+  const announced = useRef<Outcome | null>(null);
+  useEffect(() => {
+    if (announced.current === outcome) return;
+    announced.current = outcome;
+    playSound(outcome === "clear" ? "win" : outcome);
+  }, [outcome]);
   const success = outcome === "win" || outcome === "clear";
   return (
     <span role="status" className="arc-result" data-outcome={outcome}>

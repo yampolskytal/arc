@@ -1,3 +1,4 @@
+import { playSound } from "./shared/sound";
 import { ResultTitle, Milestone } from "./shared/Celebration";
 import { COSTUME } from "./shared/sprites";
 import { GamePanel, type Controls } from "./shared/GamePanel";
@@ -274,7 +275,12 @@ export default function CoinRunner({ game: meta, score, setScore }: GameProps) {
       if (!state) return;
 
       if (started.current) {
+        const { coins, runner } = state;
+        const grounded = runner.grounded;
         step(state, dt, { jump: pressed.current, held: held.current }, Math.random);
+        if (grounded && !runner.grounded && runner.vy < 0) playSound("jump");
+        if (state.coins > coins)
+          playSound(Math.floor(state.coins / 10) > Math.floor(coins / 10) ? "award" : "collect");
       }
       pressed.current = false;
       if (state.score !== sentScore) {

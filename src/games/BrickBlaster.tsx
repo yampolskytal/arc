@@ -1,3 +1,4 @@
+import { playSound } from "./shared/sound";
 import { ResultTitle } from "./shared/Celebration";
 import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
@@ -281,7 +282,11 @@ export default function BrickBlaster({ game: meta, score, setScore }: GameProps)
 
   const shoot = () => {
     const game = gameRef.current;
-    if (game?.phase === "playing") fireLaser(game.world);
+    if (game?.phase === "playing") {
+      const count = game.world.lasers.length;
+      fireLaser(game.world);
+      if (game.world.lasers.length > count) playSound("shoot");
+    }
   };
   const keyboard = useRef<Controls | null>(null);
   useEffect(() => {
@@ -315,6 +320,10 @@ export default function BrickBlaster({ game: meta, score, setScore }: GameProps)
           game.timeLeft = Math.max(0, game.timeLeft - dt);
         }
         const result = step(world, dt);
+        if (result.lost) playSound("hit");
+        else if (result.caught) playSound(result.caught === "multi" ? "award" : "power");
+        else if (result.destroyed) playSound("brick");
+        else if (result.bounce) playSound(result.bounce === "wall" ? "tick" : "paddle");
         game.lives = Math.min(MAX_LIVES, game.lives + result.lives);
         if (result.lives && game.lives === MAX_LIVES && world.notice === "EXTRA LIFE!")
           world.notice = "MAX LIVES!";

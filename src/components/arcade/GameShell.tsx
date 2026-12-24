@@ -1,5 +1,6 @@
+import { playSound } from "@/games/shared/sound";
 import { Link } from "@tanstack/react-router";
-import { Suspense, useCallback, useRef, useState } from "react";
+import { Suspense, useEffect, useCallback, useRef, useState } from "react";
 import { GAME_COMPONENTS } from "@/games/components";
 import { NAME_MAX, useHighScore, usePlayerName } from "@/games/highScore";
 import type { GameMeta } from "@/games/types";
@@ -54,6 +55,9 @@ export function GameShell({ game }: { game: GameMeta }) {
     [submit],
   );
 
+  useEffect(() => {
+    if (holdsRecord) playSound("power");
+  }, [holdsRecord]);
   const changeName = (raw: string) => {
     setPlayer(raw);
     if (holdsRecord) rename(raw);

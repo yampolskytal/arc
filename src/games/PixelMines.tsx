@@ -1,3 +1,4 @@
+import { playSound } from "./shared/sound";
 import { ResultTitle } from "./shared/Celebration";
 import { GamePanel } from "./shared/GamePanel";
 import { useEffect, useRef, useState } from "react";
@@ -149,12 +150,16 @@ export default function PixelMines({ game: meta, score, setScore }: GameProps) {
   };
 
   const flag = (index: number) => {
+    const before = board.cells[index]?.flag;
     toggleFlag(board, index);
+    if (before !== board.cells[index]?.flag) playSound("rotate");
     redraw((n) => n + 1);
   };
 
   const open = (index: number) => {
     const opened = dig(board, index, Math.random);
+    if (board.phase === "lost") playSound("blast");
+    else if (opened && board.phase === "playing") playSound("tick");
     let gained = opened * cellPoints(board.level);
     if (board.phase === "won") gained += winBonus(board.level, seconds);
     if (gained > 0) setScore(scoreRef.current + gained);

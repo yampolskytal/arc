@@ -1,3 +1,4 @@
+import { playSound } from "./shared/sound";
 import { ResultTitle } from "./shared/Celebration";
 import { computerDriver } from "./turboLane/computer";
 import { GamePanel, type Controls } from "./shared/GamePanel";
@@ -237,7 +238,9 @@ export default function TurboLane({ game: meta, setScore }: GameProps) {
       paused()
     )
       return;
-    race.feedback[player] = { points: spotYellow(road), at: performance.now() };
+    const points = spotYellow(road);
+    race.feedback[player] = { points, at: performance.now() };
+    playSound(points > 0 ? "collect" : "miss");
   };
 
   const keyboard = useRef<Controls | null>(null);
@@ -269,6 +272,9 @@ export default function TurboLane({ game: meta, setScore }: GameProps) {
       const active = race.phase === "playing" && !paused();
       pending = active && running === race ? pending + dt : 0;
       running = active ? race : null;
+      const speed = Math.floor(a.speed / (5 * PIXELS_PER_METRE)),
+        crashA = a.crashed,
+        crashB = b?.crashed;
       while (pending >= interval && race.phase === "playing") {
         pending -= interval;
         if (race.cpu && b) {
@@ -284,6 +290,8 @@ export default function TurboLane({ game: meta, setScore }: GameProps) {
         }
       }
 
+      if ((!crashA && a.crashed) || (!crashB && b?.crashed)) playSound("hit");
+      else if (Math.floor(a.speed / (5 * PIXELS_PER_METRE)) > speed) playSound("rev");
       race.roads.forEach((road, i) => {
         const ctx = canvases.current[i]?.getContext("2d");
         if (ctx) drawRoad(ctx, road, i === 1 ? 1 : 0, palette, now);
@@ -443,6 +451,7 @@ export default function TurboLane({ game: meta, setScore }: GameProps) {
 
   return (
     <GamePanel
+      startCue="rev"
       // Handle spotting before GamePanel's mode shortcuts and native button activation.
       onKeyDownCapture={(e) => {
         const race = raceRef.current;

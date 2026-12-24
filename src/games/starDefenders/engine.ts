@@ -62,6 +62,7 @@ export interface Shield {
 }
 
 export interface State {
+  impacts?: number;
   phase: "playing" | "over";
   wave: number;
   lives: number;
@@ -321,6 +322,7 @@ function tick(state: State, dt: number, input: Input, rng: () => number): void {
       shot.y < boss.y + BOSS_H
     ) {
       boss.hp--;
+      state.impacts = (state.impacts ?? 0) + 1;
       boss.flash = 0.1;
       if (!boss.hp) state.score += 500 + state.wave * 50;
       return false;
@@ -329,6 +331,7 @@ function tick(state: State, dt: number, input: Input, rng: () => number): void {
     if (hit >= 0) {
       const ship = state.fleet[hit]!;
       ship.flash = 0.1;
+      state.impacts = (state.impacts ?? 0) + 1;
       if (--ship.hp > 0) return false;
       state.alive[hit] = false;
       state.score += rowPoints(Math.floor(hit / COLS));

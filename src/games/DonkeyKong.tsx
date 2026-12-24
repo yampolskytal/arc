@@ -1,3 +1,4 @@
+import { playSound } from "./shared/sound";
 import { ResultTitle } from "./shared/Celebration";
 import { family, reunionLift } from "./donkeyKong/family";
 import { cameraTop, viewHeight } from "./donkeyKong/camera";
@@ -264,6 +265,8 @@ export default function DonkeyKong({ game: meta, score, setScore }: GameProps) {
 
       if (started.current) {
         const k = held.current;
+        const { mode, y } = state.player;
+        const lives = state.lives;
         step(
           state,
           dt,
@@ -274,6 +277,9 @@ export default function DonkeyKong({ game: meta, score, setScore }: GameProps) {
           },
           Math.random,
         );
+        if (state.lives < lives) playSound("hit");
+        else if (mode !== "jump" && state.player.mode === "jump") playSound("jump");
+        else if (state.player.mode === "climb" && state.player.y !== y) playSound("climb");
       }
       jump.current = false;
       if (state.score !== sentScore) {

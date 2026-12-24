@@ -1,3 +1,4 @@
+import { playSound, useSound, toggleSound } from "./shared/sound";
 import { ResultTitle } from "./shared/Celebration";
 import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -42,14 +43,18 @@ export default function TwistContest({ setScore }: GameProps) {
   const clock = useRef(0);
   const scoreSetter = useRef(setScore);
   scoreSetter.current = setScore;
-  const sound = useRef(false);
-  const [soundOn, setSoundOn] = useState(false);
-  const audio = useRef<AudioContext | null>(null);
+  const { enabled: soundOn } = useSound();
   const playedBeat = useRef(-1);
 
   const sync = useCallback(() => {
     const now = performance.now();
-    if (state.current.phase === "playing") advance(state.current, (now - clock.current) / 1000);
+    const contest = state.current;
+    if (contest.phase === "playing") {
+      const [a, b] = contest.players;
+      const misses = a.misses + b.misses;
+      advance(contest, (now - clock.current) / 1000);
+      if (a.misses + b.misses > misses) playSound("miss");
+    }
     clock.current = now;
   }, []);
   const press = useCallback(
@@ -58,7 +63,12 @@ export default function TwistContest({ setScore }: GameProps) {
       if (contest.phase !== "playing" || (id === 1 && contest.solo)) return;
       sync();
       const previous = contest.players[id].score;
+      const player = contest.players[id];
+      const hits = player.hits,
+        misses = player.misses;
       hit(contest, id, lane);
+      if (player.hits > hits) playSound(player.combo % 5 === 0 ? "award" : "collect");
+      else if (player.misses > misses) playSound("miss");
       if (contest.players[id].score !== previous)
         scoreSetter.current(Math.max(...contest.players.map((p) => p.score)));
       redraw((n) => n + 1);
@@ -80,13 +90,6 @@ export default function TwistContest({ setScore }: GameProps) {
     load(state.current.level, state.current.solo);
     begin();
   };
-  const toggleSound = () => {
-    if (!audio.current) audio.current = new AudioContext();
-    void audio.current.resume();
-    sound.current = !sound.current;
-    setSoundOn(sound.current);
-  };
-
   const keyboard = useRef<Controls | null>(null);
   useEffect(() => {
     let frame = 0;
@@ -96,24 +99,7 @@ export default function TwistContest({ setScore }: GameProps) {
         const beat = state.current.current;
         if (state.current.phase === "playing" && beat !== playedBeat.current) {
           playedBeat.current = beat;
-          const ctx = audio.current;
-          if (sound.current && ctx?.state === "running") {
-            // A simple original synthesized beat, not a recording or borrowed song.
-            const oscillator = ctx.createOscillator();
-            const gain = ctx.createGain();
-            oscillator.frequency.setValueAtTime(beat % 4 === 0 ? 180 : 110, ctx.currentTime);
-            oscillator.frequency.exponentialRampToValueAtTime(50, ctx.currentTime + 0.08);
-            gain.gain.setValueAtTime(0.12, ctx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.1);
-            oscillator.connect(gain);
-            gain.connect(ctx.destination);
-            oscillator.start();
-            oscillator.stop(ctx.currentTime + 0.11);
-            oscillator.onended = () => {
-              oscillator.disconnect();
-              gain.disconnect();
-            };
-          }
+          playSound("beat");
         }
         redraw((n) => n + 1);
       }
@@ -130,10 +116,6 @@ export default function TwistContest({ setScore }: GameProps) {
     return () => {
       cancelAnimationFrame(frame);
       keyboard.current = null;
-      if (audio.current) {
-        void audio.current.close();
-        audio.current = null;
-      }
     };
   }, [press, sync]);
 

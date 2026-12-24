@@ -1,3 +1,5 @@
+import { SoundControls } from "./SoundControls";
+import { playSound, silence } from "./sound";
 import {
   useEffect,
   useRef,
@@ -16,6 +18,7 @@ export type Controls = {
 type Props = HTMLAttributes<HTMLDivElement> & {
   controls?: RefObject<Controls | null>;
   phase: string;
+  startCue?: "start" | "rev" | "boss";
   enter: () => void;
   bindings: string;
   enterAction?: string | undefined;
@@ -28,6 +31,7 @@ export function GamePanel({
   instructions,
   controls,
   phase,
+  startCue = "start",
   enter,
   bindings,
   enterAction,
@@ -40,6 +44,21 @@ export function GamePanel({
   const [engaged, setEngaged] = useState(false);
   const ready = phase === "ready" || (phase === "idle" && !engaged);
   const ended = ["over", "won", "lost", "clear"].includes(phase);
+  const previousPhase = useRef(phase);
+  useEffect(() => silence, []);
+  useEffect(() => {
+    const prev = previousPhase.current;
+    previousPhase.current = phase;
+    if (prev === phase) return;
+    const active = phase === "playing" || phase === "serve";
+    if (
+      phase === "ready" ||
+      phase === "idle" ||
+      (["won", "lost", "clear", "over"].includes(prev) && active)
+    )
+      silence();
+    if ((prev === "ready" || prev === "over") && active) playSound(startCue);
+  }, [phase, startCue]);
   const focus = () => panel.current?.focus({ preventScroll: true });
   useEffect(() => {
     if (
@@ -179,6 +198,7 @@ export function GamePanel({
           <h2 className="mb-3 font-pixel text-xs text-neon-yellow">How to play</h2>
           {instructions}
           <p className="my-3 max-w-sm font-term text-xl leading-none text-neon-cyan">{bindings}</p>
+          <SoundControls />
           <form method="dialog">
             <button className="pixel-btn">Close · ESC</button>
           </form>
