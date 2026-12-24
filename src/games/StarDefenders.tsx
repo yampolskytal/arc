@@ -1,13 +1,13 @@
+import { ResultTitle, Milestone } from "./shared/Celebration";
 import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { LevelPicker } from "./shared/LevelPicker";
 import { capturePointer } from "./shared/pointer";
 import type { GameProps } from "./types";
 import {
-  COLS,
+  position,
+  BOSS_W,
   H,
-  PITCH_X,
-  PITCH_Y,
   PLAYER_W,
   PLAYER_Y,
   SHIELD_CELL,
@@ -56,6 +56,38 @@ const TIE_FIGHTER = [
   "xg...gg...gx",
   "xx........xx",
 ] as const;
+const ARMOR = [
+  "..xxxxxxxx..",
+  ".xggggggggx.",
+  "xxggxxxxggxx",
+  "xxgggccgggxx",
+  "xxxxxxxxxxxx",
+  ".xxgxxxxgxx.",
+  ".xx......xx.",
+  "..x......x..",
+];
+const DART = [
+  "xx........xx",
+  ".xx......xx.",
+  "..xx.gg.xx..",
+  "...xxxxxx...",
+  "....xxxx....",
+  ".....xx.....",
+  ".....xx.....",
+  "............",
+];
+const BOSS = [
+  "...xx....xxxx....xx...",
+  "..xxxx..xxxxxx..xxxx..",
+  "..xggxxxxxxxxxxxxggx..",
+  ".xxxgggxxxxxxxxgggxxx.",
+  "xxxxxxxxxccccxxxxxxxxx",
+  "xxggxxxxxxxxxxxxxxggxx",
+  "xx..ggggxxxxxxgggg..xx",
+  ".x..xx..xxxxxx..xx..x.",
+  "....rr...xxxx...rr....",
+  "..........rr..........",
+];
 const SHIP = [
   "x.....x.....x",
   "x.....x.....x",
@@ -144,6 +176,13 @@ function sprite(
   });
 }
 
+const designs = {
+  basic: TIE_FIGHTER,
+  fast: DART,
+  armor: ARMOR,
+  gunner: TIE_ADVANCED,
+  zigzag: INTERCEPTOR,
+};
 function draw(ctx: CanvasRenderingContext2D, state: State, p: Palette, now: number) {
   ctx.fillStyle = p.ink;
   ctx.fillRect(0, 0, W, H);
@@ -171,15 +210,25 @@ function draw(ctx: CanvasRenderingContext2D, state: State, p: Palette, now: numb
     ctx.fillRect((i * 73 + 11) % W, (i * 151 + 7) % (H - 30), 1, 1);
   }
 
+  const colors = { basic: p.low, fast: p.white, armor: p.gray, gunner: p.mid, zigzag: p.top };
   state.alive.forEach((alive, i) => {
     if (!alive) return;
-    const row = Math.floor(i / COLS);
-    const x = state.fx + (i % COLS) * PITCH_X;
-    const y = state.fy + row * PITCH_Y;
-    if (row === 0) sprite(ctx, INTERCEPTOR, x, y, p.top, p);
-    else if (row <= 2) sprite(ctx, TIE_ADVANCED, x, y, p.mid, p);
-    else sprite(ctx, TIE_FIGHTER, x, y, p.low, p);
+    const { x, y } = position(state, i);
+    const ship = state.fleet[i]!;
+    sprite(ctx, designs[ship.kind], x, y, ship.flash ? p.white : colors[ship.kind], p);
   });
+  const boss = state.boss;
+  if (boss) {
+    ctx.save();
+    ctx.translate(Math.round(boss.x), Math.round(boss.y));
+    ctx.scale(2, 2);
+    sprite(ctx, BOSS, 0, 0, boss.flash ? p.white : p.mid, p);
+    ctx.restore();
+    ctx.fillStyle = p.gray;
+    ctx.fillRect(W / 2 - BOSS_W, 6, 2 * BOSS_W, 4);
+    ctx.fillStyle = p.laser;
+    ctx.fillRect(W / 2 - BOSS_W, 6, Math.ceil((2 * BOSS_W * boss.hp) / boss.max), 4);
+  }
 
   if (state.ufo) sprite(ctx, UFO, state.ufo.x, UFO_Y, p.ufo, p);
 
@@ -229,10 +278,11 @@ interface Hud {
 }
 
 /** Star Wars: an X-wing against the descending Imperial fleet. */
-export default function StarDefenders({ game: meta, setScore }: GameProps) {
+export default function StarDefenders({ game: meta, score, setScore }: GameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<State | null>(null);
   if (stateRef.current === null) stateRef.current = createState();
+  const [event, setEvent] = useState<{ label: string; id: number } | null>(null);
   const started = useRef(false);
   const startWave = useRef(1);
   const dragging = useRef(false);
@@ -249,6 +299,7 @@ export default function StarDefenders({ game: meta, setScore }: GameProps) {
     keyboard.current?.release?.();
     startWave.current = wave;
     stateRef.current = createState(wave);
+    setEvent(null);
     started.current = play;
     setScore(0);
   };
@@ -283,8 +334,10 @@ export default function StarDefenders({ game: meta, setScore }: GameProps) {
 
       if (started.current && state.phase === "playing") {
         const k = keys.current;
-        // The ship never stops firing.
+        const wave = state.wave;
         step(state, dt, { move: (k.right ? 1 : 0) - (k.left ? 1 : 0), fire: true }, Math.random);
+        if (wave !== state.wave)
+          setEvent({ label: wave % 5 === 0 ? "BOSS DEFEATED!" : `WAVE ${wave} CLEAR!`, id: wave });
       }
       if (state.score !== sentScore) {
         sentScore = state.score;
@@ -349,11 +402,12 @@ export default function StarDefenders({ game: meta, setScore }: GameProps) {
         <p className="max-w-sm text-center text-xs text-muted-foreground">
           Your X-wing fires red lasers automatically. Slide to aim, or use ◀ ▶ / arrow keys. Defend
           the Rebel base from TIE fighters; the passing Star Destroyer scores 100. Use − and + to
-          jump to a harder wave.
+          jump to a harder wave. Dodge aimed shots and fast scouts. Heavy ships need three hits.
+          Every fifth wave brings a boss.
         </p>
       }
       controls={keyboard}
-      bindings="Steer ← → · Auto-fire · Wave −/+"
+      bindings="Drag / ◀ ▶ / ← → / A D steer · Auto-fire · Wave −/+"
       phase={hud.phase}
       enter={() => startAt(startWave.current, true)}
       className="pixel-panel flex w-full flex-1 flex-col items-center gap-3 px-2 py-4 sm:px-6"
@@ -361,7 +415,9 @@ export default function StarDefenders({ game: meta, setScore }: GameProps) {
     >
       <div className="flex w-full max-w-sm items-center justify-between gap-2 border-b border-neon-yellow/40 pb-2 font-term text-lg leading-none">
         <span className="text-neon-yellow">REBEL SQUADRON</span>
-        <span className="text-neon-cyan">X-WING · AUTO-FIRE</span>
+        <span className="text-neon-cyan">
+          {hud.wave % 5 === 0 ? "BOSS · AUTO-FIRE" : "X-WING · AUTO-FIRE"}
+        </span>
       </div>
       <div className="flex w-full max-w-sm items-center justify-between gap-2 font-term text-xl leading-none">
         <LevelPicker
@@ -382,6 +438,7 @@ export default function StarDefenders({ game: meta, setScore }: GameProps) {
 
       <div className="game-stage">
         <div className="relative" style={{ width: `min(100%, calc(100cqh * ${W} / ${H}))` }}>
+          {event && hud.phase !== "over" && <Milestone key={event.id}>{event.label}</Milestone>}
           <canvas
             ref={canvasRef}
             width={W}
@@ -419,11 +476,9 @@ export default function StarDefenders({ game: meta, setScore }: GameProps) {
                 </p>
               ) : (
                 <>
-                  <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
+                  <ResultTitle outcome="loss" detail={`SCORE ${score}`}>
                     GAME OVER
-                    <br />
-                    <span className="font-term text-lg">The Empire broke through</span>
-                  </p>
+                  </ResultTitle>
                   <button
                     type="button"
                     onClick={() => startAt(startWave.current, true)}

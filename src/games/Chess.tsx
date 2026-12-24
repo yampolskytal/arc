@@ -1,3 +1,5 @@
+import { ResultTitle, Burst } from "./shared/Celebration";
+import { PixelIcon } from "./shared/PixelIcon";
 import { GamePanel } from "./shared/GamePanel";
 import { useEffect, useRef, useState } from "react";
 import { Chess as ChessGame, type Color, type Square } from "chess.js";
@@ -74,7 +76,13 @@ export default function Chess({ game: meta, score, setScore }: GameProps) {
   const game = gameRef.current;
   const [, redraw] = useState(0);
   const [selected, setSelected] = useState<Square | null>(null);
-  const [last, setLast] = useState<{ from: string; to: string } | null>(null);
+  const [last, setLast] = useState<{
+    from: string;
+    to: string;
+    capture?: string | undefined;
+    promotion: boolean;
+    ply: number;
+  } | null>(null);
   const [thinking, setThinking] = useState(false);
   const [training, setTraining] = useState<Training | null>(null);
   const [note, setNote] = useState("");
@@ -123,8 +131,19 @@ export default function Chess({ game: meta, score, setScore }: GameProps) {
     : new Set<string>();
 
   const play = (move: { from: string; to: string; promotion?: string }) => {
-    game.move(move);
-    setLast({ from: move.from, to: move.to });
+    const played = game.move(move);
+    const capture = played.isEnPassant()
+      ? played.to[0]! + played.from[1]!
+      : played.captured
+        ? played.to
+        : undefined;
+    setLast({
+      from: played.from,
+      to: played.to,
+      capture,
+      promotion: !!played.promotion,
+      ply: game.moveNumber(),
+    });
     setSelected(null);
     refresh();
   };
@@ -246,11 +265,7 @@ export default function Chess({ game: meta, score, setScore }: GameProps) {
   let status = note;
   if (!status) {
     if (mode === "cpu") {
-      status = thinking
-        ? "Computer is thinking..."
-        : game.isCheck()
-          ? "Check! Your move"
-          : "Your move";
+      status = thinking ? "Computer is thinking..." : "Your move";
     } else if (mode === "train" && training) {
       status = `Mate in ${training.puzzle.mateIn}: ${SIDE[bottom]} to move`;
     }
@@ -288,7 +303,8 @@ export default function Chess({ game: meta, score, setScore }: GameProps) {
         </p>
       }
       columns={8}
-      bindings="Mode 1/2/3 · Move ↑ ↓ ← → · Select SPACE · Undo U · New N · Level −/+"
+      bindings={`Tap / arrows + SPACE select · Mode 1/2/3 · ${mode === "train" ? "Level −/+" : mode === "cpu" ? "U undo · N new · Level −/+" : "Take turns · U undo · N new"}`}
+      enterAction={training?.state === "solved" ? "play next puzzle" : undefined}
       phase={
         training?.state === "solved" || training?.state === "out" || gameEnded
           ? "over"
@@ -350,7 +366,7 @@ export default function Chess({ game: meta, score, setScore }: GameProps) {
           <div
             role="grid"
             aria-label="Chess board"
-            className="grid aspect-square w-full grid-cols-8 border-[3px] border-border select-none"
+            className="relative grid aspect-square w-full grid-cols-8 border-[3px] border-border select-none"
           >
             {rows.map((rank) =>
               files.map((file) => {
@@ -383,6 +399,16 @@ export default function Chess({ game: meta, score, setScore }: GameProps) {
                     }}
                     onClick={() => tap(square)}
                   >
+                    {last &&
+                      (last.capture === square || (last.promotion && last.to === square)) && (
+                        <span
+                          key={last.ply + last.from + last.to}
+                          className="arc-square"
+                          data-event={last.promotion ? "promotion" : "capture"}
+                        >
+                          <Burst small />
+                        </span>
+                      )}
                     {piece && (
                       <Piece
                         type={piece.type}
@@ -408,14 +434,49 @@ export default function Chess({ game: meta, score, setScore }: GameProps) {
         </div>
       </div>
 
-      {mode !== "2p" && (
-        <p
-          role="status"
-          data-testid="chess-status"
-          className="min-h-6 text-center font-term text-xl leading-none text-neon-yellow"
+      {over ? (
+        <ResultTitle
+          outcome={!winner ? "draw" : mode === "cpu" && winner === "b" ? "loss" : "win"}
+          detail={
+            <>
+              {winner
+                ? `${SIDE[winner].toUpperCase()} WINS! · ${winner === "w" ? "1–0" : "0–1"}`
+                : "½ – ½"}
+              {note && (
+                <span className="block" data-testid="chess-status">
+                  {note}
+                </span>
+              )}
+            </>
+          }
         >
-          {status}
-        </p>
+          {winner ? (
+            <>
+              <PixelIcon
+                grid={["y..y..y", "yy.y.yy", "yyyyyyy", ".yyyyy.", ".yyyyy."]}
+                className="inline-block h-5 w-5 mr-1 align-middle"
+              />
+              CHECKMATE!
+            </>
+          ) : (
+            "DRAW!"
+          )}
+        </ResultTitle>
+      ) : training?.state === "out" ? (
+        <ResultTitle outcome="loss" detail={note}>
+          OUT OF LIVES
+        </ResultTitle>
+      ) : (
+        mode !== "2p" && (
+          <p
+            role="status"
+            data-testid="chess-status"
+            className="min-h-6 text-center font-term text-xl leading-none text-neon-yellow"
+          >
+            {checked ? "CHECK! " : ""}
+            {status}
+          </p>
+        )
       )}
 
       <div className="flex flex-wrap justify-center gap-3">
@@ -452,7 +513,7 @@ export default function Chess({ game: meta, score, setScore }: GameProps) {
               data-key="n"
               onClick={() => reset(mode, level, mode === "cpu" && over && winner !== "b")}
             >
-              New game
+              {over ? "Play again" : "New game"}
             </button>
             <button
               type="button"

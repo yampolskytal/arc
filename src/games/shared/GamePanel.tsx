@@ -18,6 +18,7 @@ type Props = HTMLAttributes<HTMLDivElement> & {
   phase: string;
   enter: () => void;
   bindings: string;
+  enterAction?: string | undefined;
   instructions?: ReactNode;
   columns?: number;
   flagCell?: (index: number) => void;
@@ -29,6 +30,7 @@ export function GamePanel({
   phase,
   enter,
   bindings,
+  enterAction,
   columns,
   flagCell,
   children,
@@ -182,8 +184,11 @@ export function GamePanel({
           </form>
         </dialog>
       )}
-      <div className="game-keys">
-        {(ready || ended) && <strong>Press ENTER to {ready ? "start" : "restart"}</strong>}
+      <div className="game-keys" role="group" aria-label="Controls">
+        <strong>CONTROLS</strong>
+        {(ready || ended) && (
+          <strong>Press ENTER to {enterAction ?? (ready ? "start" : "restart")}</strong>
+        )}
         <span>{bindings}</span>
       </div>
     </div>

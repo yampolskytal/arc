@@ -1,0 +1,158 @@
+.yellow-race {
+  max-width: calc(100cqw - 148px);
+}
+.yellow-pad {
+  position: absolute;
+  left: calc(100% + 5px);
+  bottom: 0;
+  width: clamp(68px, calc(50cqw - 50% - 6px), 126px);
+  text-align: center;
+  font-size: 17px;
+  line-height: 0.96;
+}
+.cabinet main .yellow-pad .pixel-btn {
+  --btn: var(--neon-yellow);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 5px;
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  padding: 4px 1px;
+  font: inherit;
+  touch-action: manipulation;
+  white-space: normal;
+  gap: 2px;
+}
+.cabinet main .yellow-pad .pixel-btn:disabled {
+  opacity: 1;
+}
+.cabinet main .yellow-pad .pixel-btn:active:enabled {
+  transform: translateY(3px);
+}
+.yellow-call {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: var(--neon-yellow);
+  animation: yellow-flash 1.35s forwards;
+}
+@keyframes yellow-flash {
+  0%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@container (height < 420px) {
+  .cabinet main .yellow-pad {
+    font-size: 15px;
+  }
+  .cabinet main .yellow-pad .pixel-btn {
+    margin-top: 2px;
+    padding: 2px 0;
+  }
+  .yellow-pad svg {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .yellow-pad {
+    width: clamp(68px, calc(50cqw - 100% - 9px), 126px);
+  }
+}
+.yellow-hit {
+  animation: yellow-press 0.16s steps(2);
+}
+@keyframes yellow-press {
+  50% {
+    transform: translateY(3px) scale(0.86);
+  }
+}
+.yellow-pad {
+  display: flex;
+  flex-direction: column;
+}
+.yellow-pad strong {
+  color: var(--neon-yellow);
+  font-size: 24px;
+}
+.yellow-hint {
+  order: -1;
+  position: relative;
+  margin-bottom: 5px;
+  color: var(--px-white);
+}
+.yellow-rules,
+.yellow-guide {
+  display: grid;
+  text-align: center;
+  line-height: 1;
+  color: var(--px-white);
+}
+.yellow-rules strong,
+.yellow-guide strong {
+  color: var(--neon-yellow);
+  font: 10px/1.5 var(--font-pixel);
+}
+.yellow-guide {
+  font: 18px/1.05 var(--font-term);
+  margin-top: 10px;
+  gap: 5px;
+}
+.yellow-guide b {
+  color: var(--neon-cyan);
+  font-weight: normal;
+}
+.cabinet main .yellow-rules {
+  font-size: 17px;
+}
+@media (max-width: 430px) {
+  .cabinet main .yellow-rules {
+    font-size: 15px;
+  }
+  .yellow-guide {
+    font-size: 16px;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .yellow-pad {
+    bottom: 50%;
+    transform: translateY(50%);
+  }
+  .cabinet dialog:has(.yellow-guide) {
+    max-width: 96vw;
+    padding: 6px;
+  }
+  .cabinet dialog:has(.yellow-guide) p {
+    max-width: 90vw;
+    margin-block: 4px;
+  }
+  .cabinet dialog:has(.yellow-guide) h2 {
+    margin-bottom: 4px;
+  }
+  .yellow-guide {
+    font-size: 16px;
+    gap: 2px;
+    margin-top: 4px;
+  }
+}
+/* The challenge guide already lists both players' key bindings. */
+.cabinet dialog:has(.yellow-guide) > p + p {
+  display: none;
+}
+.cabinet .yellow-guide {
+  margin-bottom: 8px;
+}
+.yellow-race [role="status"]:not(.yellow-call) {
+  padding-inline: 0;
+  font-size: 16px;
+}

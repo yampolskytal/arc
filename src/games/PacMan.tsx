@@ -1,3 +1,5 @@
+import { ResultTitle, Milestone } from "./shared/Celebration";
+import { mouth } from "./pacMan/mouth";
 import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { LevelPicker } from "./shared/LevelPicker";
@@ -25,8 +27,6 @@ const SWIPE = 14;
 /** Highest level the player can jump straight to. */
 const MAX_START_LEVEL = 8;
 
-const PAC_OPEN = ["..xxx..", ".xxxxx.", "xxxx...", "xxx....", "xxxx...", ".xxxxx.", "..xxx.."];
-const PAC_SHUT = ["..xxx..", ".xxxxx.", "xxxxxxx", "xxxxxxx", "xxxxxxx", ".xxxxx.", "..xxx.."];
 const GHOST = ["..xxx..", ".xxxxx.", "xwwxwwx", "xwkxwkx", "xxxxxxx", "xxxxxxx", "x.x.x.x"];
 const GHOST_SCARED = ["..xxx..", ".xxxxx.", "xxxxxxx", "xwxxxwx", "xxxxxxx", "xwxwxwx", "x.x.x.x"];
 
@@ -139,8 +139,8 @@ function draw(ctx: CanvasRenderingContext2D, maze: HTMLCanvasElement, state: Sta
 
   if (state.phase !== "over") {
     const at = position(state.pac);
-    const chomp = state.pac.dir >= 0 && Math.floor(state.clock * 10) % 2 === 0;
-    sprite(ctx, chomp ? PAC_OPEN : PAC_SHUT, at.x, at.y, { x: p.pac }, state.pac.face);
+    const pose = mouth(state.pac, state.clock);
+    sprite(ctx, pose.rows, at.x, at.y, { x: p.pac }, pose.face);
   }
 
   for (const ghost of state.ghosts) {
@@ -188,10 +188,11 @@ const KEYS: Record<string, number> = {
 };
 
 /** Pac-Man: clear the maze of dots, dodge the ghosts, turn the tables with power pellets. */
-export default function PacMan({ game: meta, setScore }: GameProps) {
+export default function PacMan({ game: meta, score, setScore }: GameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<State | null>(null);
   if (stateRef.current === null) stateRef.current = createState();
+  const [event, setEvent] = useState<{ label: string; id: number } | null>(null);
   const started = useRef(false);
   const startLevel = useRef(1);
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -208,6 +209,7 @@ export default function PacMan({ game: meta, setScore }: GameProps) {
     swipe.current = null;
     startLevel.current = level;
     stateRef.current = createState(level);
+    setEvent(null);
     started.current = play;
     setScore(0);
   };
@@ -242,7 +244,19 @@ export default function PacMan({ game: meta, setScore }: GameProps) {
       const state = stateRef.current;
       if (!state) return;
 
-      if (started.current) step(state, dt, Math.random);
+      if (started.current) {
+        const { level, fright, combo } = state;
+        step(state, dt, Math.random);
+        const label =
+          state.level > level
+            ? "MAZE CLEAR!"
+            : state.combo > combo
+              ? "GHOST!"
+              : state.fright > fright
+                ? "POWER!"
+                : "";
+        if (label) setEvent({ label, id: state.score });
+      }
       if (state.score !== sentScore) {
         sentScore = state.score;
         setScore(state.score);
@@ -281,7 +295,7 @@ export default function PacMan({ game: meta, setScore }: GameProps) {
         </p>
       }
       controls={keyboard}
-      bindings="Move ↑ ↓ ← → / WASD · Level −/+"
+      bindings="Swipe / pad / arrows / WASD move · Level −/+"
       phase={hud.phase}
       enter={() => startAt(startLevel.current, true)}
       className="pixel-panel flex w-full flex-1 flex-col items-center gap-3 px-2 py-4 sm:px-6"
@@ -305,6 +319,11 @@ export default function PacMan({ game: meta, setScore }: GameProps) {
 
       <div className="game-stage">
         <div className="relative" style={{ width: `min(100%, calc(100cqh * ${COLS} / ${ROWS}))` }}>
+          {event && hud.phase !== "over" && (
+            <Milestone key={event.id} quick={event.label === "POWER!" || event.label === "GHOST!"}>
+              {event.label}
+            </Milestone>
+          )}
           <canvas
             ref={canvasRef}
             width={COLS * TILE}
@@ -338,9 +357,9 @@ export default function PacMan({ game: meta, setScore }: GameProps) {
                 </p>
               ) : (
                 <>
-                  <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
+                  <ResultTitle outcome="loss" detail={`SCORE ${score}`}>
                     GAME OVER
-                  </p>
+                  </ResultTitle>
                   <button
                     type="button"
                     onClick={() => startAt(startLevel.current, true)}

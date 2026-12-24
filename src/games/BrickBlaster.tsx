@@ -1,3 +1,4 @@
+import { ResultTitle } from "./shared/Celebration";
 import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { LevelPicker } from "./shared/LevelPicker";
@@ -9,7 +10,10 @@ import {
   BRICK_W,
   H,
   PADDLE_H,
-  PADDLE_W,
+  paddleWidth,
+  fireLaser,
+  MAX_LIVES,
+  type Power,
   PADDLE_Y,
   POINTS_PER_BRICK,
   TOP,
@@ -50,6 +54,7 @@ interface Hud {
   bonus: number;
   phase: Phase;
   color: BlockColor;
+  laser: boolean;
 }
 
 function worldFor(index: number): World {
@@ -82,10 +87,13 @@ function hudOf(game: Game): Hud {
     bonus: bonusOf(game),
     phase: game.phase,
     color: game.world.ball.color,
+    laser: game.world.effects.laser > 0,
   };
 }
 
 interface Palette {
+  red: string;
+  green: string;
   c: string;
   p: string;
   y: string;
@@ -100,6 +108,8 @@ function readPalette(): Palette {
   const css = getComputedStyle(document.documentElement);
   const token = (name: string) => css.getPropertyValue(name).trim();
   return {
+    green: token("--neon-green"),
+    red: token("--neon-red"),
     c: token("--neon-cyan"),
     p: token("--neon-pink"),
     y: token("--neon-yellow"),
@@ -111,7 +121,16 @@ function readPalette(): Palette {
   };
 }
 
-function draw(ctx: CanvasRenderingContext2D, game: Game, p: Palette) {
+const icons: Record<Power, [keyof Palette, string[]]> = {
+  wide: ["c", [".....", ".x.x.", "xxxxx", ".x.x.", "....."]],
+  laser: ["p", ["..x..", ".xxx.", "..x..", "..x..", "xxxxx"]],
+  multi: ["v", ["..x..", ".....", "x...x", ".....", "....."]],
+  fire: ["y", ["..x..", ".xx..", ".xx.x", "xxxxx", ".xxx."]],
+  life: ["red", [".x.x.", "xxxxx", "xxxxx", ".xxx.", "..x.."]],
+  slow: ["green", ["xxxxx", ".xxx.", "..x..", ".x.x.", "xxxxx"]],
+};
+
+function draw(ctx: CanvasRenderingContext2D, game: Game, p: Palette, motion: boolean) {
   const { world } = game;
   ctx.globalAlpha = 1;
   ctx.fillStyle = p.ink;
@@ -160,32 +179,68 @@ function draw(ctx: CanvasRenderingContext2D, game: Game, p: Palette) {
     }
   }
 
+  const { effects } = world;
+  const width = paddleWidth(world);
   const color = p[world.ball.color];
+  for (const item of world.drops) {
+    const [tone, art] = icons[item.kind];
+    const x = Math.round(item.x) - 5,
+      y = Math.round(item.y) - 5;
+    ctx.fillStyle = p[tone];
+    ctx.fillRect(x - 1, y - 1, 12, 12);
+    ctx.fillStyle = p.ink;
+    art.forEach((row, j) => {
+      for (let i = 0; i < row.length; i++)
+        if (row[i] === "x") ctx.fillRect(x + i * 2, y + j * 2, 2, 2);
+    });
+  }
+  ctx.fillStyle = p.p;
+  for (const shot of world.lasers) ctx.fillRect(Math.round(shot.x) - 1, Math.round(shot.y), 2, 5);
+  ctx.font = "bold 8px monospace";
+  ctx.textAlign = "center";
+  ctx.fillStyle = p.y;
+  if (world.noticeTime > 0) {
+    ctx.fillText(world.notice, W / 2, H - 3);
+    if (motion && world.noticeTime > 0.6) {
+      const offset = world.notice.length * 2.5 + 4 + Math.floor((1 - world.noticeTime) * 20);
+      for (const side of [-1, 1]) ctx.fillRect(Math.round(W / 2 + side * offset), H - 8, 3, 3);
+    }
+  }
+  const active = Object.entries(effects)
+    .filter(([, t]) => t > 0)
+    .map(([k, t]) => k.toUpperCase() + " " + Math.ceil(t))
+    .join(" ");
+  if (active) ctx.fillText(active, W / 2, 11, W - 4);
   // The paddle wears the ball's colour so it is easy to read at a glance.
-  const px = Math.round(world.paddleX - PADDLE_W / 2);
+  const px = Math.round(world.paddleX - width / 2);
   ctx.fillStyle = color;
-  ctx.fillRect(px + 1, PADDLE_Y, PADDLE_W - 2, PADDLE_H);
-  ctx.fillRect(px, PADDLE_Y + 1, PADDLE_W, PADDLE_H - 2);
+  ctx.fillRect(px + 1, PADDLE_Y, width - 2, PADDLE_H);
+  ctx.fillRect(px, PADDLE_Y + 1, width, PADDLE_H - 2);
   ctx.fillStyle = p.white;
   ctx.globalAlpha = 0.6;
-  ctx.fillRect(px + 2, PADDLE_Y, PADDLE_W - 4, 1);
+  ctx.fillRect(px + 2, PADDLE_Y, width - 4, 1);
   ctx.globalAlpha = 1;
 
-  if (game.phase !== "over") {
-    const bx = Math.round(world.ball.x);
-    const by = Math.round(world.ball.y);
-    ctx.fillStyle = color;
-    ctx.fillRect(bx + 1, by, BALL - 2, BALL);
-    ctx.fillRect(bx, by + 1, BALL, BALL - 2);
-    ctx.fillStyle = p.white;
-    ctx.fillRect(bx + 1, by + 1, 2, 2);
+  if (effects.laser > 0) {
+    ctx.fillStyle = p.p;
+    ctx.fillRect(Math.round(world.paddleX) - 2, PADDLE_Y - 4, 4, 5);
   }
+  if (game.phase !== "over")
+    for (const ball of [world.ball, ...world.extra]) {
+      const bx = Math.round(ball.x),
+        by = Math.round(ball.y);
+      ctx.fillStyle = effects.fire > 0 ? p.y : p[ball.color];
+      ctx.fillRect(bx + 1, by, BALL - 2, BALL);
+      ctx.fillRect(bx, by + 1, BALL, BALL - 2);
+      ctx.fillStyle = p.white;
+      ctx.fillRect(bx + 1, by + 1, 2, 2);
+    }
 }
 
 const COLOR_NAME: Record<BlockColor, string> = { c: "cyan", p: "pink", y: "yellow", v: "violet" };
 
 /** Brick Blaster: bounce the ball off your paddle into bricks of the ball's colour. */
-export default function BrickBlaster({ game: meta, setScore }: GameProps) {
+export default function BrickBlaster({ game: meta, score, setScore }: GameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gameRef = useRef<Game | null>(null);
   if (gameRef.current === null) gameRef.current = newGame(0);
@@ -218,15 +273,23 @@ export default function BrickBlaster({ game: meta, setScore }: GameProps) {
     const game = gameRef.current;
     if (!game || game.phase === "over") return;
     const box = event.currentTarget.getBoundingClientRect();
-    game.world.paddleX = clampPaddle(((event.clientX - box.left) / box.width) * W);
+    game.world.paddleX = clampPaddle(
+      ((event.clientX - box.left) / box.width) * W,
+      paddleWidth(game.world),
+    );
   };
 
+  const shoot = () => {
+    const game = gameRef.current;
+    if (game?.phase === "playing") fireLaser(game.world);
+  };
   const keyboard = useRef<Controls | null>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
     ctx.imageSmoothingEnabled = false;
+    const motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     const palette = readPalette();
     let last = performance.now();
     let frame = 0;
@@ -242,7 +305,7 @@ export default function BrickBlaster({ game: meta, setScore }: GameProps) {
 
       const move = (keys.current.right ? 1 : 0) - (keys.current.left ? 1 : 0);
       if (game.phase !== "over" && move !== 0)
-        world.paddleX = clampPaddle(world.paddleX + move * KEY_SPEED * dt);
+        world.paddleX = clampPaddle(world.paddleX + move * KEY_SPEED * dt, paddleWidth(world));
 
       if (game.phase === "playing") {
         if (world.stuck) {
@@ -252,6 +315,9 @@ export default function BrickBlaster({ game: meta, setScore }: GameProps) {
           game.timeLeft = Math.max(0, game.timeLeft - dt);
         }
         const result = step(world, dt);
+        game.lives = Math.min(MAX_LIVES, game.lives + result.lives);
+        if (result.lives && game.lives === MAX_LIVES && world.notice === "EXTRA LIFE!")
+          world.notice = "MAX LIVES!";
         if (result.destroyed > 0) {
           game.score += result.destroyed * POINTS_PER_BRICK;
           setScore(game.score);
@@ -281,9 +347,9 @@ export default function BrickBlaster({ game: meta, setScore }: GameProps) {
         step(world, 0);
       }
 
-      draw(ctx, game, palette);
+      draw(ctx, game, palette, !motionQuery?.matches);
       const next = hudOf(game);
-      const key = `${next.level}|${next.lives}|${next.bonus}|${next.phase}|${next.color}`;
+      const key = `${next.level}|${next.lives}|${next.bonus}|${next.phase}|${next.color}|${next.laser}`;
       if (key !== shown) {
         shown = key;
         setHud(next);
@@ -294,6 +360,11 @@ export default function BrickBlaster({ game: meta, setScore }: GameProps) {
     const onKey = (event: KeyboardEvent) => {
       const down = event.type === "keydown";
       const key = event.key.toLowerCase();
+      if (key === " ") {
+        event.preventDefault();
+        if (down) shoot();
+        return;
+      }
       if (key === "arrowleft" || key === "a") keys.current.left = down;
       else if (key === "arrowright" || key === "d") keys.current.right = down;
       else return;
@@ -320,11 +391,13 @@ export default function BrickBlaster({ game: meta, setScore }: GameProps) {
         <p className="max-w-sm text-center text-xs text-muted-foreground">
           Bounce the ball off your paddle. It only breaks bricks of its own colour; hit a dark paint
           brick to change colour. Catch the ball near the paddle's edge to send it off at an angle.
-          Use − and + to jump to any level.
+          Catch falling items for three balls, a wider paddle, slower balls, lasers, an extra life
+          or fireballs. Tap FIRE or press Space for lasers. Timers refresh on repeat catches and
+          reset each level. Use − and + to jump to any level.
         </p>
       }
       controls={keyboard}
-      bindings="Move ← → · Level −/+"
+      bindings="Drag or ← → / A D move · SPACE or FIRE laser · Level −/+"
       phase={hud.phase === "clear" ? "playing" : hud.phase}
       enter={() => startAt(startLevel.current, true)}
       className="pixel-panel flex w-full flex-1 flex-col items-center gap-3 px-2 py-4 sm:px-6"
@@ -376,7 +449,7 @@ export default function BrickBlaster({ game: meta, setScore }: GameProps) {
           {hud.phase !== "playing" && (
             <div
               role="status"
-              className={`absolute inset-x-0 top-[55%] flex flex-col items-center gap-3 px-2 text-center ${
+              className={`absolute inset-x-0 top-1/2 -translate-y-1/2 flex flex-col items-center gap-3 px-2 text-center ${
                 hud.phase === "over" ? "" : "pointer-events-none"
               }`}
             >
@@ -386,15 +459,15 @@ export default function BrickBlaster({ game: meta, setScore }: GameProps) {
                 </p>
               )}
               {hud.phase === "clear" && (
-                <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
-                  LEVEL CLEAR!
-                </p>
+                <ResultTitle outcome="clear" detail={`SCORE ${score}`}>
+                  STAGE CLEARED!
+                </ResultTitle>
               )}
               {hud.phase === "over" && (
                 <>
-                  <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
+                  <ResultTitle outcome="loss" detail={`SCORE ${score}`}>
                     GAME OVER
-                  </p>
+                  </ResultTitle>
                   <button
                     type="button"
                     onClick={() => startAt(startLevel.current, true)}
@@ -410,7 +483,16 @@ export default function BrickBlaster({ game: meta, setScore }: GameProps) {
         </div>
       </div>
 
-      <div className="grid w-full max-w-sm grid-cols-2 gap-3">
+      <div className={`grid w-full max-w-sm gap-3 ${hud.laser ? "grid-cols-3" : "grid-cols-2"}`}>
+        {hud.laser && (
+          <button
+            type="button"
+            className="pixel-btn col-start-2 row-start-1 touch-manipulation"
+            onClick={shoot}
+          >
+            FIRE
+          </button>
+        )}
         {(["left", "right"] as const).map((side) => (
           <button
             key={side}

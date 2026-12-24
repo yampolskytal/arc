@@ -47,7 +47,11 @@ export function rowPoints(row: number): number {
   return row <= 2 ? 20 : 10;
 }
 
+export const BOSS_W = 44;
+export const BOSS_H = 20;
+export type FormationKind = "basic" | "zigzag" | "gunner" | "fast" | "armor";
 export interface Shot {
+  vx?: number;
   x: number;
   y: number;
 }
@@ -67,6 +71,10 @@ export interface State {
   bombs: Shot[];
   /** Row-major: index = row * COLS + col. */
   alive: boolean[];
+  initialCount: number;
+  fleet: { kind: FormationKind; hp: number; flash: number }[];
+  elapsed: number;
+  boss: { x: number; y: number; hp: number; max: number; volley: number; flash: number } | null;
   /** Top-left corner of the invader formation. */
   fx: number;
   fy: number;
@@ -94,7 +102,26 @@ function newShields(): Shield[] {
 
 function startWave(state: State, wave: number): void {
   state.wave = wave;
-  state.alive = Array.from({ length: COLS * ROWS }, () => true);
+  state.elapsed = 0;
+  state.blasts = [];
+  const max = 12 + Math.min(16, Math.floor(wave / 5 - 1) * 3);
+  state.boss =
+    wave % 5 === 0 ? { x: (W - BOSS_W) / 2, y: 32, hp: max, max, volley: 0, flash: 0 } : null;
+  const count = state.boss ? 0 : COLS * (ROWS + (wave >= 6 ? 1 : 0));
+  state.alive = Array.from(
+    { length: count },
+    (_, i) => wave > 1 || (i % COLS !== 1 && i % COLS !== 6),
+  );
+  state.initialCount = aliveCount(state);
+  state.fleet = state.alive.map((_, i) => {
+    const row = Math.floor(i / COLS);
+    let kind: FormationKind = "basic";
+    if (wave >= 4 && row === 0 && i % 2 === 0) kind = "armor";
+    else if (wave >= 3 && row === 2) kind = "fast";
+    else if (wave >= 2 && row === 1) kind = "zigzag";
+    else if (wave >= 2 && row === count / COLS - 1) kind = "gunner";
+    return { kind, hp: kind === "armor" ? 3 : 1, flash: 0 };
+  });
   state.fx = 10;
   state.fy = 26 + Math.min(wave - 1, 4) * 8;
   state.dir = 1;
@@ -119,6 +146,10 @@ export function createState(wave = 1): State {
     bullets: [],
     bombs: [],
     alive: [],
+    initialCount: 0,
+    fleet: [],
+    elapsed: 0,
+    boss: null,
     fx: 0,
     fy: 0,
     dir: 1,
@@ -140,8 +171,8 @@ export function aliveCount(state: State): number {
 
 /** Invaders speed up as their numbers thin out and with every wave. */
 function stepInterval(state: State): number {
-  const base = Math.max(0.12, 0.5 - (state.wave - 1) * 0.05);
-  return 0.035 + (base - 0.035) * (aliveCount(state) / (COLS * ROWS));
+  const base = Math.max(0.3, 0.5 - (state.wave - 1) * 0.05);
+  return 0.035 + (base - 0.035) * (aliveCount(state) / state.initialCount);
 }
 
 /** Removes the shield brick at a point; true when there was one. */
@@ -160,18 +191,24 @@ function chipShield(state: State, x: number, y: number): boolean {
   return false;
 }
 
-function invaderAt(state: State, x: number, y: number): number {
-  const col = Math.floor((x - state.fx) / PITCH_X);
-  const row = Math.floor((y - state.fy) / PITCH_Y);
-  if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return -1;
-  if (x - state.fx - col * PITCH_X >= INV_W || y - state.fy - row * PITCH_Y >= INV_H) return -1;
-  const i = row * COLS + col;
-  return state.alive[i] ? i : -1;
+// Use the very same offsets for drawing, hit testing and projectile origins.
+export function position(state: State, i: number) {
+  const kind = state.fleet[i]?.kind;
+  const t = state.elapsed;
+  const shift = kind === "fast" ? Math.sin(t * 7) * 4 : kind === "zigzag" ? Math.sin(t * 3) * 4 : 0;
+  return {
+    x: state.fx + (i % COLS) * PITCH_X + Math.round(shift),
+    y: state.fy + Math.floor(i / COLS) * PITCH_Y,
+  };
 }
 
-function lowestRow(state: State): number {
-  for (let row = ROWS - 1; row >= 0; row -= 1) {
-    for (let col = 0; col < COLS; col += 1) if (state.alive[row * COLS + col]) return row;
+function invaderAt(state: State, x: number, y: number) {
+  const row = Math.floor((y - state.fy) / PITCH_Y);
+  if (row < 0 || y - state.fy - row * PITCH_Y >= INV_H) return -1;
+  for (let i = row * COLS; i < (row + 1) * COLS; i++) {
+    if (!state.alive[i]) continue;
+    const left = position(state, i).x;
+    if (x >= left && x < left + INV_W) return i;
   }
   return -1;
 }
@@ -195,7 +232,7 @@ function marchInvaders(state: State): void {
   }
   state.frame = state.frame === 0 ? 1 : 0;
 
-  const bottom = state.fy + lowestRow(state) * PITCH_Y + INV_H;
+  const bottom = state.fy + Math.floor(state.alive.lastIndexOf(true) / COLS) * PITCH_Y + INV_H;
   if (bottom >= PLAYER_Y) {
     // The invaders have landed.
     state.phase = "over";
@@ -214,27 +251,42 @@ function marchInvaders(state: State): void {
   }
 }
 
-function dropBomb(state: State, rng: () => number): void {
-  const columns: number[] = [];
-  for (let col = 0; col < COLS; col += 1) {
-    for (let row = 0; row < ROWS; row += 1) {
-      if (state.alive[row * COLS + col]) {
-        columns.push(col);
+function dropBomb(state: State, rng: () => number) {
+  const target = state.player.x + PLAYER_W / 2;
+  const speed = Math.min(130, 64 + state.wave * 6);
+  const boss = state.boss;
+  if (boss) {
+    const x = boss.x + BOSS_W / 2,
+      y = boss.y + BOSS_H;
+    if (boss.volley++ % 2 === 0) {
+      for (const vx of [-34, 0, 34]) state.bombs.push({ x, y, vx });
+    } else {
+      for (const offset of [-14, 14])
+        state.bombs.push({ x: x + offset, y, vx: ((target - x) * speed) / (PLAYER_Y - y) });
+    }
+    return;
+  }
+  const front: number[] = [];
+  for (let col = 0; col < COLS; col++) {
+    for (let i = state.alive.length - COLS + col; i >= 0; i -= COLS) {
+      if (state.alive[i]) {
+        front.push(i);
         break;
       }
     }
   }
-  const col = columns[Math.floor(rng() * columns.length)];
-  if (col === undefined) return;
-  for (let row = ROWS - 1; row >= 0; row -= 1) {
-    if (state.alive[row * COLS + col]) {
-      state.bombs.push({
-        x: state.fx + col * PITCH_X + INV_W / 2,
-        y: state.fy + row * PITCH_Y + INV_H,
-      });
-      return;
-    }
-  }
+  const i = front[Math.floor(rng() * front.length)];
+  if (i === undefined) return;
+  const pos = position(state, i);
+  const x = pos.x + INV_W / 2,
+    y = pos.y + INV_H;
+  if (PLAYER_Y - y < speed * 0.46) return;
+  const aim = ((target - x) * speed) / (PLAYER_Y - y);
+  state.bombs.push({
+    x,
+    y,
+    vx: state.fleet[i]?.kind === "gunner" ? Math.max(-80, Math.min(80, aim)) : 0,
+  });
 }
 
 function tick(state: State, dt: number, input: Input, rng: () => number): void {
@@ -247,23 +299,53 @@ function tick(state: State, dt: number, input: Input, rng: () => number): void {
     player.cooldown = FIRE_COOLDOWN;
   }
 
+  state.elapsed += dt;
+  const boss = state.boss;
+  if (boss) {
+    boss.x = (W - BOSS_W) / 2 + Math.sin(state.elapsed * 1.25) * 54;
+    boss.y = 32 + Math.sin(state.elapsed * 2) * 8;
+    boss.flash = Math.max(0, boss.flash - dt);
+  }
+  for (const ship of state.fleet) if (ship.flash > 0) ship.flash = Math.max(0, ship.flash - dt);
+
   // Player shots fly up.
   state.bullets = state.bullets.filter((shot) => {
     shot.y -= BULLET_SPEED * dt;
     if (shot.y < -4) return false;
+    if (
+      boss &&
+      boss.hp > 0 &&
+      shot.x >= boss.x &&
+      shot.x < boss.x + BOSS_W &&
+      shot.y >= boss.y &&
+      shot.y < boss.y + BOSS_H
+    ) {
+      boss.hp--;
+      boss.flash = 0.1;
+      if (!boss.hp) state.score += 500 + state.wave * 50;
+      return false;
+    }
     const hit = invaderAt(state, shot.x, shot.y);
     if (hit >= 0) {
+      const ship = state.fleet[hit]!;
+      ship.flash = 0.1;
+      if (--ship.hp > 0) return false;
       state.alive[hit] = false;
       state.score += rowPoints(Math.floor(hit / COLS));
       state.blasts.push({
-        x: state.fx + (hit % COLS) * PITCH_X,
-        y: state.fy + Math.floor(hit / COLS) * PITCH_Y,
+        ...position(state, hit),
         age: 0,
       });
       return false;
     }
     const { ufo } = state;
-    if (ufo && shot.x >= ufo.x && shot.x < ufo.x + UFO_W && shot.y >= UFO_Y && shot.y < UFO_Y + UFO_H) {
+    if (
+      ufo &&
+      shot.x >= ufo.x &&
+      shot.x < ufo.x + UFO_W &&
+      shot.y >= UFO_Y &&
+      shot.y < UFO_Y + UFO_H
+    ) {
       state.score += UFO_POINTS;
       state.blasts.push({ x: ufo.x + 2, y: UFO_Y, age: 0 });
       state.ufo = null;
@@ -272,10 +354,18 @@ function tick(state: State, dt: number, input: Input, rng: () => number): void {
     return !chipShield(state, shot.x, shot.y);
   });
 
+  if ((boss && !boss.hp) || (!boss && !state.alive.includes(true))) {
+    startWave(state, state.wave + 1);
+    if (boss)
+      for (const dx of [0, 14, 28]) state.blasts.push({ x: boss.x + dx, y: boss.y + 5, age: 0 });
+    return;
+  }
+
   // Invader bombs fall.
   const bombSpeed = Math.min(130, 64 + state.wave * 6);
   let struck = false;
   state.bombs = state.bombs.filter((bomb) => {
+    bomb.x += (bomb.vx ?? 0) * dt;
     bomb.y += bombSpeed * dt;
     if (bomb.y > H) return false;
     if (chipShield(state, bomb.x, bomb.y + 3)) return false;
@@ -303,7 +393,7 @@ function tick(state: State, dt: number, input: Input, rng: () => number): void {
   }
 
   state.stepTimer -= dt;
-  if (state.stepTimer <= 0) {
+  if (!boss && state.stepTimer <= 0) {
     marchInvaders(state);
     if (state.phase === "over") return;
     state.stepTimer += stepInterval(state);
@@ -311,11 +401,15 @@ function tick(state: State, dt: number, input: Input, rng: () => number): void {
 
   state.bombTimer -= dt;
   if (state.bombTimer <= 0) {
-    if (state.bombs.length < 2 + state.wave) dropBomb(state, rng);
-    state.bombTimer = Math.max(0.35, 1.15 - state.wave * 0.1) * (0.5 + rng());
+    if (state.bombs.length < (boss ? 4 : Math.min(6, 2 + state.wave))) dropBomb(state, rng);
+    state.bombTimer = boss
+      ? Math.max(0.85, 1.35 - state.wave * 0.02)
+      : Math.max(0.5, 1.18 - state.wave * 0.08) * (0.8 + rng() * 0.4);
   }
 
-  if (state.ufo) {
+  if (boss) {
+    state.ufoTimer = 14;
+  } else if (state.ufo) {
     state.ufo.x += state.ufo.dir * 38 * dt;
     if (state.ufo.x < -UFO_W || state.ufo.x > W) state.ufo = null;
   } else {
@@ -331,8 +425,6 @@ function tick(state: State, dt: number, input: Input, rng: () => number): void {
     blast.age += dt;
     return blast.age < 0.25;
   });
-
-  if (aliveCount(state) === 0) startWave(state, state.wave + 1);
 }
 
 /** Advances the game by `dt` seconds. `rng` returns numbers in [0, 1). */

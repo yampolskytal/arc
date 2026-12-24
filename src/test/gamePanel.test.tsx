@@ -36,6 +36,9 @@ it("starts or restarts once and leaves ordinary play to the game", () => {
   fireEvent.keyDown(document.activeElement!, { key: "Enter", repeat: true });
   expect(enter).toHaveBeenCalledTimes(1);
   rerender(view("playing"));
+  const legend = screen.getByRole("group", { name: "Controls" });
+  expect(legend).toBeVisible();
+  expect(legend).toHaveTextContent("Jump SPACE");
   fireEvent.keyDown(document.activeElement!, { key: "Enter" });
   expect(down).toHaveBeenCalledTimes(1);
   fireEvent.blur(window);

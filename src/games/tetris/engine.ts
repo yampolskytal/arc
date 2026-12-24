@@ -34,6 +34,7 @@ export interface State {
   bag: PieceType[];
   score: number;
   lines: number;
+  lastClear: number[];
   level: number;
   startLevel: number;
   phase: "playing" | "over";
@@ -106,6 +107,7 @@ export function createState(startLevel = 1, rng: () => number = Math.random): St
     bag: seed.bag,
     score: 0,
     lines: 0,
+    lastClear: [],
     level,
     startLevel: level,
     phase: "playing",
@@ -140,7 +142,8 @@ function nudged(state: State): void {
 
 export function move(state: State, dx: number): boolean {
   const { piece } = state;
-  if (state.phase === "over" || !fits(state.board, piece.shape, piece.x + dx, piece.y)) return false;
+  if (state.phase === "over" || !fits(state.board, piece.shape, piece.x + dx, piece.y))
+    return false;
   piece.x += dx;
   nudged(state);
   return true;
@@ -183,10 +186,8 @@ function lock(state: State): void {
   const kept = board.filter((row) => row.some((cell) => cell === 0));
   const cleared = ROWS - kept.length;
   if (cleared > 0) {
-    state.board = [
-      ...Array.from({ length: cleared }, () => Array<number>(COLS).fill(0)),
-      ...kept,
-    ];
+    state.lastClear = board.flatMap((row, i) => (row.every(Boolean) ? [i] : []));
+    state.board = [...Array.from({ length: cleared }, () => Array<number>(COLS).fill(0)), ...kept];
     state.score += clearScore(cleared, state.level);
     state.lines += cleared;
     state.level = state.startLevel + Math.floor(state.lines / LINES_PER_LEVEL);

@@ -1,3 +1,4 @@
+import { ResultTitle, Milestone } from "./shared/Celebration";
 import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState } from "react";
 import type { GameProps } from "./types";
@@ -39,7 +40,7 @@ function readHud(s: State): Hud {
 }
 
 /** One-player lane crossing, from city chaos to the comfort of a couch. */
-export default function RoadHopper({ game, setScore }: GameProps) {
+export default function RoadHopper({ game, score, setScore }: GameProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const state = useRef<State>(createState());
   const [hud, setHud] = useState<Hud>(() => readHud(state.current));
@@ -184,7 +185,8 @@ export default function RoadHopper({ game, setScore }: GameProps) {
         </p>
       }
       controls={keyboard}
-      bindings="Hop ↑ ↓ ← → / WASD · Sound M · Level −/+"
+      bindings="Swipe / pad / arrows / WASD hop · M sound · Level −/+"
+      enterAction={hud.phase === "clear" ? "advance" : undefined}
       phase={hud.phase}
       enter={play}
       className="road-game pixel-panel flex flex-1 w-full flex-col items-center gap-2 p-2 sm:p-3"
@@ -245,6 +247,11 @@ export default function RoadHopper({ game, setScore }: GameProps) {
             }}
             onContextMenu={(e) => e.preventDefault()}
           />
+          {hud.phase === "playing" && hud.couches > 0 && (
+            <Milestone key={hud.couches} quick>
+              HOME {hud.couches}/4!
+            </Milestone>
+          )}
           {hud.phase !== "playing" && (
             <div
               role="status"
@@ -257,14 +264,18 @@ export default function RoadHopper({ game, setScore }: GameProps) {
                 </>
               ) : hud.phase === "clear" ? (
                 <>
-                  <p className="font-pixel text-[10px] text-neon-yellow">HOME SWEET HOME!</p>
+                  <ResultTitle outcome="clear" detail={`SCORE ${score}`}>
+                    HOME SWEET HOME!
+                  </ResultTitle>
                   <button type="button" className="pixel-btn" onClick={play}>
                     Next level
                   </button>
                 </>
               ) : (
                 <>
-                  <p className="font-pixel text-[10px] text-neon-red">GAME OVER</p>
+                  <ResultTitle outcome="loss" detail={`SCORE ${score}`}>
+                    GAME OVER
+                  </ResultTitle>
                   <p className="font-term text-xl text-px-white">{hud.quip}</p>
                   <button type="button" className="pixel-btn" onClick={play}>
                     Play again

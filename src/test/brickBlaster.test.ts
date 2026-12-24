@@ -14,7 +14,7 @@ import { COLS, LEVELS, type Level } from "@/games/brickBlaster/levels";
 
 /** A ball flying straight up from just under the brick rows, in column 5. */
 function flyingUp(level: Level): World {
-  const world = createWorld(level);
+  const world = createWorld(level, 1, () => 1);
   world.stuck = false;
   world.ball.x = 5.5 * 16 - BALL / 2;
   world.ball.y = TOP + level.rows.length * 8 + 6;
@@ -85,7 +85,7 @@ describe("Brick Blaster rules", () => {
   });
 
   it("keeps the ball inside the walls", () => {
-    const world = createWorld(LEVELS[0] ?? { color: "c", rows: [] });
+    const world = createWorld(LEVELS[0] ?? { color: "c", rows: [] }, 1, () => 1);
     launch(world);
     for (let i = 0; i < 60 * 30; i += 1) {
       world.paddleX = world.ball.x;
@@ -119,7 +119,7 @@ describe("Brick Blaster levels", () => {
   it.each(LEVELS.map((level, i) => [i + 1, level] as const))(
     "level %i can be cleared by a paddle that always returns the ball",
     (_n, level) => {
-      const world = createWorld(level);
+      const world = createWorld(level, 1, () => 1);
       launch(world);
       // Like a player, land each return on a different part of the paddle.
       let seed = 7;

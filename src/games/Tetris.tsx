@@ -1,3 +1,4 @@
+import { ResultTitle, Milestone } from "./shared/Celebration";
 import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState } from "react";
 import { LevelPicker } from "./shared/LevelPicker";
@@ -128,13 +129,14 @@ function drawNext(ctx: CanvasRenderingContext2D, type: PieceType, p: Palette) {
 interface Hud {
   level: number;
   lines: number;
+  rows: number[];
   phase: Phase;
 }
 
 type Hold = "left" | "right" | "down";
 
 /** Tetris: stack the falling blocks and clear full lines. */
-export default function Tetris({ game: meta, setScore }: GameProps) {
+export default function Tetris({ game: meta, score, setScore }: GameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const nextRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<State | null>(null);
@@ -143,7 +145,7 @@ export default function Tetris({ game: meta, setScore }: GameProps) {
   const startLevel = useRef(1);
   /** Held controls, with the seconds left until each repeats. */
   const held = useRef<Partial<Record<Hold, number>>>({});
-  const [hud, setHud] = useState<Hud>({ level: 1, lines: 0, phase: "ready" });
+  const [hud, setHud] = useState<Hud>({ level: 1, lines: 0, rows: [], phase: "ready" });
 
   const startAt = (level: number, play: boolean) => {
     startLevel.current = level;
@@ -234,7 +236,7 @@ export default function Tetris({ game: meta, setScore }: GameProps) {
       const key = `${state.level}|${state.lines}|${phase}`;
       if (key !== shown) {
         shown = key;
-        setHud({ level: state.level, lines: state.lines, phase });
+        setHud({ level: state.level, lines: state.lines, rows: state.lastClear, phase });
       }
     };
     frame = requestAnimationFrame(tick);
@@ -307,7 +309,7 @@ export default function Tetris({ game: meta, setScore }: GameProps) {
         </p>
       }
       controls={keyboard}
-      bindings="Move ← → · Drop ↓ / SPACE · Rotate Z / X · Level −/+"
+      bindings="← → / A D move · ↓ / S soft drop · SPACE hard drop · ↑ W X / Z rotate · Tap pad · Level −/+"
       phase={hud.phase}
       enter={() => startAt(startLevel.current, true)}
       className="pixel-panel flex w-full flex-1 flex-col items-center gap-3 px-2 py-4 sm:px-6"
@@ -345,6 +347,24 @@ export default function Tetris({ game: meta, setScore }: GameProps) {
             style={{ imageRendering: "pixelated", aspectRatio: `${COLS} / ${ROWS}` }}
             onPointerDown={() => turn(1)}
           />
+          {hud.phase === "playing" && hud.rows.length > 0 && (
+            <div
+              key={hud.lines}
+              className="pointer-events-none absolute inset-[3px] overflow-hidden"
+              data-clear={hud.rows.length}
+            >
+              {hud.rows.map((row) => (
+                <span
+                  key={row}
+                  className="arc-clear-row"
+                  style={{ top: `${(row * 100) / ROWS}%`, height: `${100 / ROWS}%` }}
+                />
+              ))}
+              <Milestone quick>
+                {["", "LINE CLEAR!", "DOUBLE!", "TRIPLE!", "TETRIS!"][hud.rows.length]}
+              </Milestone>
+            </div>
+          )}
           {hud.phase !== "playing" && (
             <div
               role="status"
@@ -358,9 +378,9 @@ export default function Tetris({ game: meta, setScore }: GameProps) {
                 </p>
               ) : (
                 <>
-                  <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
+                  <ResultTitle outcome="loss" detail={`SCORE ${score}`}>
                     GAME OVER
-                  </p>
+                  </ResultTitle>
                   <button
                     type="button"
                     onClick={() => startAt(startLevel.current, true)}

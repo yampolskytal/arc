@@ -1,3 +1,4 @@
+import { ResultTitle } from "./shared/Celebration";
 import { family, reunionLift } from "./donkeyKong/family";
 import { cameraTop, viewHeight } from "./donkeyKong/camera";
 import { MAN, CHAIR, COSTUME } from "./shared/sprites";
@@ -197,7 +198,7 @@ const PAD: readonly { hold: Hold; label: string; text: string }[] = [
 ];
 
 /** Chair Hopper: climb the girders, jump the sliding chairs and reach the top. */
-export default function DonkeyKong({ game: meta, setScore }: GameProps) {
+export default function DonkeyKong({ game: meta, score, setScore }: GameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<State | null>(null);
   if (stateRef.current === null) stateRef.current = createState();
@@ -333,7 +334,7 @@ export default function DonkeyKong({ game: meta, setScore }: GameProps) {
         </p>
       }
       controls={keyboard}
-      bindings="Move ← → · Climb ↑ ↓ · Jump SPACE · Level −/+"
+      bindings="← → move · ↑ ↓ climb · WASD or pad · Tap / SPACE jump · Level −/+"
       phase={hud.phase === "clear" ? "playing" : hud.phase}
       enter={() => startAt(startLevel.current, true)}
       className="pixel-panel flex w-full flex-1 flex-col items-center gap-3 px-2 py-4 sm:px-6"
@@ -378,15 +379,15 @@ export default function DonkeyKong({ game: meta, setScore }: GameProps) {
                 </p>
               )}
               {hud.phase === "clear" && (
-                <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
+                <ResultTitle outcome="clear" detail={`SCORE ${score}`}>
                   FAMILY REUNITED!
-                </p>
+                </ResultTitle>
               )}
               {hud.phase === "over" && (
                 <>
-                  <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
+                  <ResultTitle outcome="loss" detail={`SCORE ${score}`}>
                     GAME OVER
-                  </p>
+                  </ResultTitle>
                   <button
                     type="button"
                     onClick={() => startAt(startLevel.current, true)}

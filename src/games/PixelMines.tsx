@@ -1,3 +1,4 @@
+import { ResultTitle } from "./shared/Celebration";
 import { GamePanel } from "./shared/GamePanel";
 import { useEffect, useRef, useState } from "react";
 import { LevelPicker } from "./shared/LevelPicker";
@@ -183,7 +184,8 @@ export default function PixelMines({ game: meta, score, setScore }: GameProps) {
       }
       columns={board.cols}
       flagCell={flag}
-      bindings="Move ↑ ↓ ← → · Dig SPACE · Flag F · Tool 1/2 · Level −/+"
+      bindings="Arrows move · Tap / SPACE use · Hold / F flag · Tool 1/2 · Level −/+"
+      enterAction={board.phase === "won" ? "continue" : undefined}
       phase={board.laid ? board.phase : "idle"}
       enter={() => {
         if (board.phase === "won") load(lastLevel ? board.level : board.level + 1, true);
@@ -321,9 +323,12 @@ export default function PixelMines({ game: meta, score, setScore }: GameProps) {
                   <OutbreakIcon kind="zombie" className="h-16 w-12" />
                 </div>
               )}
-              <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
+              <ResultTitle
+                outcome={board.phase === "won" ? "win" : "loss"}
+                detail={`SCORE ${score}`}
+              >
                 {board.phase === "won" ? "ZONE SECURED!" : "OUTBREAK! GAME OVER"}
-              </p>
+              </ResultTitle>
               {board.phase === "won" ? (
                 <button
                   type="button"

@@ -1,3 +1,4 @@
+import { ResultTitle } from "./shared/Celebration";
 import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState } from "react";
 import type { GameProps } from "./types";
@@ -125,7 +126,8 @@ export default function WordGuess({ game, score, setScore }: GameProps) {
         </p>
       }
       controls={keyboard}
-      bindings="Type A–Z · Erase BACKSPACE · Guess ENTER"
+      bindings="Type / tap A–Z · BACKSPACE erase · ENTER guess"
+      enterAction={status === "won" ? "play next word" : undefined}
       phase={status === "playing" && !current && !guesses.length ? "idle" : status}
       enter={() => {
         if (status !== "playing") nextRound();
@@ -180,7 +182,7 @@ export default function WordGuess({ game, score, setScore }: GameProps) {
 
       <div className="flex min-h-11 flex-wrap items-center justify-center gap-3">
         <p
-          role="status"
+          role={status === "playing" ? "status" : undefined}
           className={`font-term text-2xl leading-none ${
             status === "won"
               ? "text-neon-green"
@@ -189,7 +191,16 @@ export default function WordGuess({ game, score, setScore }: GameProps) {
                 : "text-neon-yellow"
           }`}
         >
-          {message}
+          {status === "playing" ? (
+            message
+          ) : (
+            <ResultTitle
+              outcome={status === "won" ? "win" : "loss"}
+              detail={`${message} · ${score} PTS`}
+            >
+              {status === "won" ? "WORD SOLVED!" : "GAME OVER"}
+            </ResultTitle>
+          )}
         </p>
         {status !== "playing" && (
           <button

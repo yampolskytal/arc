@@ -1,3 +1,5 @@
+import { ResultTitle, Milestone, Burst } from "./shared/Celebration";
+import { mergeEffects } from "./neon2048/celebration";
 import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { capturePointer } from "./shared/pointer";
@@ -30,8 +32,12 @@ export default function Neon2048({ game, setScore }: GameProps) {
   scoreSetter.current = setScore;
   const touch = useRef<{ id: number; x: number; y: number } | null>(null);
 
-  const publish = useCallback((next: State) => {
+  const [effects, setEffects] = useState<ReturnType<typeof mergeEffects>>(null);
+  const publish = useCallback((next: State, direction?: Direction) => {
     if (next === current.current) return;
+    setEffects(
+      direction && current.current ? mergeEffects(current.current, next, direction) : null,
+    );
     current.current = next;
     setState(next);
     scoreSetter.current(next.score);
@@ -39,7 +45,7 @@ export default function Neon2048({ game, setScore }: GameProps) {
   const act = useCallback(
     (direction: Direction) => {
       const before = current.current;
-      if (before) publish(move(before, direction));
+      if (before) publish(move(before, direction), direction);
     },
     [publish],
   );
@@ -81,7 +87,7 @@ export default function Neon2048({ game, setScore }: GameProps) {
         </p>
       }
       controls={keyboard}
-      bindings="Slide ↑ ↓ ← → / WASD"
+      bindings={state?.phase === "won" ? "K keep playing" : "Swipe / pad / arrows / WASD slide"}
       phase={state?.phase === "playing" && !state.moves ? "idle" : (state?.phase ?? "idle")}
       enter={() => {
         if (state?.phase !== "playing") restart();
@@ -101,7 +107,7 @@ export default function Neon2048({ game, setScore }: GameProps) {
             role="grid"
             aria-label="2048 board"
             tabIndex={0}
-            className="grid aspect-square w-full touch-none grid-cols-4 gap-2 border-[3px] border-border bg-ink p-2 select-none focus-visible:outline-2 focus-visible:outline-neon-cyan sm:gap-3 sm:p-3"
+            className="grid aspect-square w-full touch-none grid-cols-4 gap-2 [--stride:calc(100%+12px)] sm:[--stride:calc(100%+16px)] border-[3px] border-border bg-ink p-2 select-none focus-visible:outline-2 focus-visible:outline-neon-cyan sm:gap-3 sm:p-3"
             onPointerDown={(event) => {
               if (event.button !== 0 || touch.current) return;
               capturePointer(event);
@@ -127,14 +133,15 @@ export default function Neon2048({ game, setScore }: GameProps) {
                 {Array.from({ length: 4 }, (_, col) => {
                   const i = row * 4 + col;
                   const value = state?.board[i] ?? 0;
+                  const sources = effects?.sources.get(i);
                   const tone = `var(--neon-${COLOURS[(Math.log2(value || 2) - 1) % COLOURS.length] ?? "yellow"})`;
                   return (
                     <div
                       role="gridcell"
-                      key={col}
+                      key={sources ? `${col}-${state?.moves}` : col}
                       data-testid={`2048-cell-${i}`}
                       aria-label={`Row ${row + 1}, column ${col + 1}: ${value || "empty"}`}
-                      className="flex min-w-0 items-center justify-center border-2 bg-card font-term leading-none"
+                      className={`flex min-w-0 items-center justify-center border-2 bg-card font-term leading-none ${sources ? "arc-merge" : ""}`}
                       style={{
                         color: value ? tone : undefined,
                         borderColor: value ? tone : "var(--border)",
@@ -151,19 +158,38 @@ export default function Neon2048({ game, setScore }: GameProps) {
                             : "clamp(18px, min(8cqw,8cqh), 3rem)",
                       }}
                     >
-                      {value || ""}
+                      {sources ? <span className="arc-digit">{value}</span> : value || ""}
+                      {sources?.map((from) => (
+                        <span
+                          key={from}
+                          aria-hidden="true"
+                          className="arc-source"
+                          style={{
+                            ["--dx" as string]: `calc(${(from % 4) - col} * var(--stride))`,
+                            ["--dy" as string]: `calc(${Math.floor(from / 4) - row} * var(--stride))`,
+                          }}
+                        >
+                          {value / 2}
+                        </span>
+                      ))}
+                      {effects?.message && effects.peak === value && sources && <Burst small />}
                     </div>
                   );
                 })}
               </div>
             ))}
           </div>
+          {effects?.message && state?.phase === "playing" && (
+            <Milestone key={state.moves}>{effects.message}</Milestone>
+          )}
           {state && state.phase !== "playing" && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-ink/90 p-4 text-center">
-              <p role="status" className="font-pixel text-sm leading-relaxed text-neon-yellow">
-                {state.phase === "won" ? "2048! YOU WIN!" : "NO MOVES LEFT"}
-              </p>
-              <p className="font-term text-2xl text-neon-cyan">SCORE {state.score}</p>
+              <ResultTitle
+                outcome={state.phase === "won" ? "win" : "loss"}
+                detail={`SCORE ${state.score}`}
+              >
+                {state.phase === "won" ? "2048 REACHED!" : "NO MOVES LEFT"}
+              </ResultTitle>
               {state.phase === "won" && (
                 <button
                   type="button"

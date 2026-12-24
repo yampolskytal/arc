@@ -1,3 +1,4 @@
+import { ResultTitle } from "./shared/Celebration";
 import { GamePanel } from "./shared/GamePanel";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { LevelPicker } from "./shared/LevelPicker";
@@ -170,7 +171,8 @@ function GlobeGame({ game, score, setScore }: GameProps) {
           going; a miss ends it. Use − and + to pick how hard the countries are.
         </p>
       }
-      bindings="Mode 1/2 · Type country · Guess ENTER · Level −/+"
+      bindings="Type country · Tap match / ENTER guess · Mode 1/2 · Level −/+"
+      enterAction={status === "won" ? "play next country" : undefined}
       phase={finished ? status : guesses.length ? "playing" : "idle"}
       enter={() => {
         if (finished) deal(level, status === "won");
@@ -239,13 +241,22 @@ function GlobeGame({ game, score, setScore }: GameProps) {
       </div>
 
       <p
-        role="status"
+        role={status === "playing" ? "status" : undefined}
         data-testid="globe-message"
         className={`min-h-6 text-center font-term text-xl leading-none ${
           status === "lost" ? "text-neon-red" : "text-neon-yellow"
         }`}
       >
-        {message}
+        {finished ? (
+          <ResultTitle
+            outcome={status === "won" ? "win" : "loss"}
+            detail={`${message} · ${score} PTS`}
+          >
+            {status === "won" ? "FOUND IT!" : "GAME OVER"}
+          </ResultTitle>
+        ) : (
+          message
+        )}
       </p>
 
       {finished ? (

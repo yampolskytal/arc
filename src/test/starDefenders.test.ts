@@ -11,6 +11,7 @@ import {
   W,
   createState,
   rowPoints,
+  position,
   step,
   type State,
 } from "@/games/starDefenders/engine";
@@ -81,5 +82,58 @@ describe("Star Defenders rules", () => {
     expect(state.score).toBe(30);
     expect(state.wave).toBe(2);
     expect(state.alive.every(Boolean)).toBe(true);
+  });
+});
+
+describe("fleet progression", () => {
+  it("introduces denser waves, lateral scouts and aimed fire", () => {
+    const early = createState(),
+      s = createState(3);
+    expect(s.alive.filter(Boolean).length).toBeGreaterThan(early.alive.filter(Boolean).length);
+    const fast = position(s, COLS * 2),
+      zig = position(s, COLS);
+    step(s, 0.2, idle, rng);
+    expect(position(s, COLS * 2).x - fast.x).toBeGreaterThan(position(s, COLS).x - zig.x);
+    expect(position(s, COLS).x).toBeGreaterThan(zig.x);
+    s.bombTimer = 0;
+    early.bombTimer = 0;
+    step(s, 0.001, idle, () => 0);
+    step(early, 0.001, idle, () => 0);
+    expect(s.bombs[0]?.vx).toBeGreaterThan(0);
+    expect(s.bombTimer).toBeLessThan(early.bombTimer);
+  });
+  it("absorbs two hits with armor, scores on destruction", () => {
+    const s = createState(4);
+    shootAt(s, 0, 0);
+    shootAt(s, 0, 0);
+    expect(s.score).toBe(0);
+    expect(s.fleet[0]?.hp).toBe(1);
+    expect(s.fleet[0]?.flash).toBeGreaterThan(0);
+    shootAt(s, 0, 0);
+    expect(s.score).toBe(30);
+    expect(s.blasts.length).toBe(1);
+  });
+  it("alternates boss attacks on fifth waves and awards a single defeat bonus", () => {
+    for (let wave = 1; wave <= 15; wave++) expect(!!createState(wave).boss).toBe(wave % 5 === 0);
+    const s = createState(5);
+    const boss = s.boss!;
+    s.bombTimer = 0;
+    step(s, 0.01, idle, rng);
+    expect(s.bombs.map((b) => b.vx)).toEqual([-34, 0, 34]);
+    s.bombTimer = 0;
+    s.bombs = [];
+    step(s, 0.01, idle, rng);
+    expect(s.bombs).toHaveLength(2);
+    for (let i = 0; i < boss.max; i++) {
+      s.bullets.push({ x: boss.x + 22, y: boss.y + 12 });
+      step(s, 0.005, idle, rng);
+      expect(boss.hp).toBe(boss.max - i - 1);
+    }
+    expect(s.wave).toBe(6);
+    expect(s.score).toBe(750);
+    expect(s.boss).toBeNull();
+    expect(s.bombs).toHaveLength(0);
+    expect(createState(5).boss?.hp).toBe(boss.max);
+    expect(createState().score).toBe(0);
   });
 });

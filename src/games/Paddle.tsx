@@ -1,3 +1,4 @@
+import { ResultTitle } from "./shared/Celebration";
 import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { capturePointer } from "./shared/pointer";
@@ -230,13 +231,6 @@ export default function Paddle({ game: meta, setScore }: GameProps) {
   }, [setScore]);
 
   const twoPlayer = mode === "2p";
-  const note = (player: Player) => {
-    if (hud.phase === "ready") return "Slide your finger here";
-    if (hud.phase === "over") return hud.winner === player ? "YOU WIN!" : "YOU LOSE";
-    return "";
-  };
-  const showNotes = hud.phase === "ready" || hud.phase === "over";
-
   return (
     <GamePanel
       instructions={
@@ -247,7 +241,11 @@ export default function Paddle({ game: meta, setScore }: GameProps) {
         </p>
       }
       controls={keyboard}
-      bindings="Mode 1/2 · P1 ← → · P2 A D"
+      bindings={
+        mode === "cpu"
+          ? "Drag / ← → / A D move · Mode 1/2"
+          : "Drag your side · P1 ← → · P2 A D · Mode 1/2"
+      }
       phase={hud.phase}
       enter={() => newMatch(true)}
       className="pixel-panel flex w-full flex-1 flex-col items-center gap-2 px-2 py-4 sm:px-6"
@@ -307,26 +305,32 @@ export default function Paddle({ game: meta, setScore }: GameProps) {
               onPointerUp={onUp}
               onPointerCancel={onUp}
             />
-            {showNotes && (
+            {hud.phase === "ready" && (
               <>
                 {twoPlayer && (
                   <p
                     role="status"
                     className="pointer-events-none absolute inset-x-0 top-[20%] rotate-180 text-center font-term text-xl leading-tight text-neon-pink"
                   >
-                    {note(2)}
+                    Slide your finger here
                   </p>
                 )}
                 <p
                   role="status"
                   className="pointer-events-none absolute inset-x-0 bottom-[20%] text-center font-term text-xl leading-tight text-neon-cyan"
                 >
-                  {note(1)}
+                  Slide your finger here
                 </p>
               </>
             )}
             {hud.phase === "over" && (
-              <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">
+              <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-2">
+                <ResultTitle
+                  outcome={twoPlayer || hud.winner === 1 ? "win" : "loss"}
+                  detail={`P1 ${hud.p1} · ${twoPlayer ? "P2" : "CPU"} ${hud.p2}`}
+                >
+                  {hud.winner === 1 ? "P1 WINS!" : twoPlayer ? "P2 WINS!" : "CPU WINS!"}
+                </ResultTitle>
                 <button
                   type="button"
                   onClick={() => newMatch(true)}

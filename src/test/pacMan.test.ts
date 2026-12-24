@@ -1,7 +1,9 @@
+import { mouth } from "@/games/pacMan/mouth";
 import { describe, expect, it } from "vitest";
 import {
   COLS,
   LEFT,
+  DOWN,
   MAZE,
   RIGHT,
   ROWS,
@@ -129,4 +131,19 @@ describe("Pac-Man rules", () => {
     }
     expect(state.ghosts.every((g) => g.state !== "house" || g.release > 0)).toBe(true);
   });
+});
+
+it("keeps the mouth open at rest and alternates while moving in the last direction", () => {
+  const state = createState();
+  expect(mouth(state.pac, 0).face).toBe(LEFT);
+  for (const face of [LEFT, UP, RIGHT, DOWN]) {
+    state.pac.face = face;
+    state.pac.dir = -1;
+    const still = mouth(state.pac, 0);
+    expect(still.face).toBe(face);
+    expect(still.rows[3]).toMatch(/\.+$/);
+    expect(mouth(state.pac, 0.1)).toEqual(still);
+    state.pac.dir = face;
+    expect(mouth(state.pac, 0).rows).not.toEqual(mouth(state.pac, 0.1).rows);
+  }
 });

@@ -1,3 +1,4 @@
+import { ResultTitle, Milestone } from "./shared/Celebration";
 import { COSTUME } from "./shared/sprites";
 import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useEffect, useRef, useState } from "react";
@@ -225,7 +226,7 @@ interface Hud {
 }
 
 /** Coin Runner: an astronaut jumping lunar hazards and collecting coins. */
-export default function CoinRunner({ game: meta, setScore }: GameProps) {
+export default function CoinRunner({ game: meta, score, setScore }: GameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<State | null>(null);
   if (stateRef.current === null) stateRef.current = createState();
@@ -335,7 +336,7 @@ export default function CoinRunner({ game: meta, setScore }: GameProps) {
         </p>
       }
       controls={keyboard}
-      bindings="Jump SPACE · Hold for height"
+      bindings="Tap / SPACE / ↑ / W jump · Hold for height"
       phase={hud.phase}
       enter={() => playAgain()}
       className="pixel-panel flex w-full flex-1 flex-col items-center gap-3 px-2 py-4 sm:px-6"
@@ -361,6 +362,11 @@ export default function CoinRunner({ game: meta, setScore }: GameProps) {
             style={{ imageRendering: "pixelated", aspectRatio: `${W} / ${H}` }}
             {...jumpHandlers}
           />
+          {hud.phase === "playing" && hud.coins >= 10 && (
+            <Milestone key={Math.floor(hud.coins / 10)}>
+              {Math.floor(hud.coins / 10) * 10} COINS!
+            </Milestone>
+          )}
           {hud.phase !== "playing" && (
             <div
               role="status"
@@ -374,9 +380,9 @@ export default function CoinRunner({ game: meta, setScore }: GameProps) {
                 </p>
               ) : (
                 <>
-                  <p className="bg-ink/85 px-3 py-2 font-pixel text-xs leading-relaxed text-neon-yellow sm:text-sm">
+                  <ResultTitle outcome="loss" detail={`SCORE ${score}`}>
                     GAME OVER
-                  </p>
+                  </ResultTitle>
                   <button
                     type="button"
                     onClick={playAgain}

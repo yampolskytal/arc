@@ -1,3 +1,4 @@
+import { ResultTitle } from "./shared/Celebration";
 import { GamePanel, type Controls } from "./shared/GamePanel";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LevelPicker } from "./shared/LevelPicker";
@@ -153,7 +154,13 @@ export default function TwistContest({ setScore }: GameProps) {
           <b>
             P{id + 1} {String(player.score).padStart(5, "0")}
           </b>
-          <span data-testid={`twist-combo-${id}`}>×{player.combo}</span>
+          <span
+            key={player.combo}
+            className={player.combo > 0 && player.combo % 5 === 0 ? "arc-streak" : ""}
+            data-testid={`twist-combo-${id}`}
+          >
+            ×{player.combo}
+          </span>
           <span
             data-testid={`twist-judgment-${id}`}
             className={missed ? "text-neon-red" : "text-neon-yellow"}
@@ -234,8 +241,8 @@ export default function TwistContest({ setScore }: GameProps) {
       controls={keyboard}
       bindings={
         game.solo
-          ? "P1 ← ↑ ↓ → · Mode P · Sound M · Level −/+"
-          : "P1 ← ↑ ↓ → · P2 A W S D · Mode P · Sound M · Level −/+"
+          ? "Tap / P1 ← ↑ ↓ → · Mode P · Sound M · Level −/+"
+          : "Tap / P1 ← ↑ ↓ → · P2 A W S D · Mode P · Sound M · Level −/+"
       }
       phase={game.phase}
       enter={game.phase === "over" ? playAgain : begin}
@@ -294,9 +301,19 @@ export default function TwistContest({ setScore }: GameProps) {
           className="flex flex-col items-center gap-2 border-2 border-neon-yellow bg-ink p-3 text-center"
           data-testid="twist-results"
         >
-          <p role="status" className="font-pixel text-xs text-neon-yellow">
+          <ResultTitle
+            outcome={
+              game.solo
+                ? !eliminated(game.players[0]) && trophy(game.players[0])
+                  ? "win"
+                  : "loss"
+                : victor === null
+                  ? "draw"
+                  : "win"
+            }
+          >
             {result(game)}
-          </p>
+          </ResultTitle>
           {game.players.slice(0, game.solo ? 1 : 2).map((player, id) => (
             <div key={id} className="flex items-center gap-3 font-term text-xl">
               {!eliminated(player) && trophy(player) && <GoldenTrophy />}

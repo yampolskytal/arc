@@ -138,7 +138,7 @@ export function GameShell({ game }: { game: GameMeta }) {
             />
             {holdsRecord && (
               <span
-                className="font-pixel text-[9px] leading-relaxed text-neon-yellow"
+                className="arc-record font-pixel text-[9px] leading-relaxed text-neon-yellow"
                 role="status"
               >
                 <span className="blink">★</span> NEW HIGH SCORE!

@@ -13,12 +13,15 @@ export const MAX_START_SPEED = 5;
 
 const BASE_SPEED = 110;
 const SPEED_STEP = 35;
-const MAX_SPEED = 310;
+export const MAX_SPEED = 310;
+// Road pixels per second gained each second. Default to top speed in ~67 s.
+const ACCELERATION = 3;
 /** Traffic drives slower than you, so it comes at you at this share of your speed. */
 const CLOSING = 0.6;
 const SLIDE = 260;
 
 export interface Traffic {
+  id: number;
   lane: number;
   /** Top edge. */
   y: number;
@@ -35,6 +38,9 @@ export interface Road {
   distance: number;
   crashed: boolean;
   traffic: Traffic[];
+  nextId: number;
+  spotted: Set<number>;
+  bonus: number;
   /** Road pixels until the next row of traffic appears. */
   nextIn: number;
   rng: () => number;
@@ -69,6 +75,9 @@ export function createRoad(seed: number, level = 1): Road {
     distance: 0,
     crashed: false,
     traffic: [],
+    nextId: 1,
+    spotted: new Set(),
+    bonus: 0,
     nextIn: 120,
     rng: seededRandom(seed),
   };
@@ -84,6 +93,27 @@ export function steer(road: Road, dir: number): void {
   road.lane = Math.max(0, Math.min(LANES - 1, road.lane + (dir < 0 ? -1 : 1)));
 }
 
+// One random draw per car keeps the seeded road layout unchanged.
+export function trafficPaint(random: number) {
+  return random < 0.1 ? 0 : random < 0.4 ? 1 : random < 0.7 ? 2 : 3;
+}
+
+export function spotYellow(road: Road) {
+  if (road.crashed) return 0;
+  const yellow = road.traffic.find((car) => {
+    const top = Math.round(car.y);
+    return car.paint === 0 && top < H && top + CAR_H > 0 && !road.spotted.has(car.id);
+  });
+  if (yellow) road.spotted.add(yellow.id);
+  const points = yellow ? 100 : -50;
+  road.bonus += points;
+  return points;
+}
+
+export function total(road: Road) {
+  return metres(road) + road.bonus;
+}
+
 function spawnRow(road: Road): void {
   const { rng } = road;
   // One or two lanes are blocked, never all three.
@@ -92,25 +122,33 @@ function spawnRow(road: Road): void {
   const skip = blockBoth ? -1 : (open + 1 + Math.floor(rng() * 2)) % LANES;
   for (let lane = 0; lane < LANES; lane += 1) {
     if (lane === open || lane === skip) continue;
-    road.traffic.push({ lane, y: -CAR_H, paint: Math.floor(rng() * 4) });
+    road.traffic.push({ id: road.nextId++, lane, y: -CAR_H, paint: trafficPaint(rng()) });
   }
   const closing = road.speed * CLOSING;
   road.nextIn = Math.max(84, closing * 0.8) + rng() * 40;
 }
 
 /** Advances one road by `dt` seconds. */
-export function stepRoad(road: Road, dt: number, level = 1): void {
-  if (road.crashed) return;
+export function stepRoad(road: Road, dt: number): void {
+  if (road.crashed || dt <= 0) return;
   const target = laneX(road.lane);
   const slide = SLIDE * dt;
   road.carX += Math.max(-slide, Math.min(slide, target - road.carX));
 
-  road.distance += road.speed * dt;
-  road.speed = Math.min(MAX_SPEED, startSpeed(level) + road.distance * 0.012);
+  // Integrate the ramp and any time spent cruising at the cap separately.
+  const ramp = Math.min(dt, (MAX_SPEED - road.speed) / ACCELERATION);
+  const next = Math.min(MAX_SPEED, road.speed + ACCELERATION * ramp);
+  const travel = ((road.speed + next) / 2) * ramp + MAX_SPEED * (dt - ramp);
+  road.speed = next;
+  road.distance += travel;
 
-  const moved = road.speed * CLOSING * dt;
+  const moved = travel * CLOSING;
   for (const car of road.traffic) car.y += moved;
-  road.traffic = road.traffic.filter((car) => car.y < H + 4);
+  road.traffic = road.traffic.filter((car) => {
+    if (car.y < H + 4) return true;
+    road.spotted.delete(car.id);
+    return false;
+  });
   road.nextIn -= moved;
   if (road.nextIn <= 0) spawnRow(road);
 
@@ -126,16 +164,11 @@ export function stepRoad(road: Road, dt: number, level = 1): void {
 
 export type Outcome = 0 | 1 | "draw" | null;
 
-/**
- * Two-player result: whoever drives further wins. Once one car has crashed,
- * the other wins the moment it passes that distance.
- */
+/** Distance still determines when the race finishes. Bonuses decide the final standings. */
 export function outcome(a: Road, b: Road): Outcome {
-  if (a.crashed && b.crashed) {
-    if (metres(a) === metres(b)) return "draw";
-    return metres(a) > metres(b) ? 0 : 1;
-  }
-  if (b.crashed && metres(a) > metres(b)) return 0;
-  if (a.crashed && metres(b) > metres(a)) return 1;
-  return null;
+  if (!a.crashed && !b.crashed) return null;
+  if (!a.crashed && metres(a) <= metres(b)) return null;
+  if (!b.crashed && metres(b) <= metres(a)) return null;
+  const lead = total(a) - total(b);
+  return lead === 0 ? "draw" : lead > 0 ? 0 : 1;
 }
