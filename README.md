@@ -6,6 +6,17 @@ pixel-art visuals, responsive controls, and browser-based audio.**
 [**Play the arcade**](https://pavels-arcade.yampolskytal.workers.dev) ·
 [**Source code**](https://github.com/yampolskytal/arcade)
 
+## Preview
+
+### Arcade Collection
+![Pavel's Arcade Homepage](screenshots/arcade-home.png)
+
+### Rhythm Gameplay — Diner Twist
+![Diner Twist](screenshots/diner-twist.png)
+
+### Racing Gameplay — Turbo Lane
+![Turbo Lane](screenshots/turbo-lane.png)
+
 ## Overview
 
 Pavel's Arcade is a collection of classic arcade and puzzle experiences
