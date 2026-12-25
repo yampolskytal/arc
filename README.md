@@ -99,7 +99,7 @@ effects.
 
 ``` bash
 git clone https://github.com/yampolskytal/arcade.git
-cd arc
+cd arcade
 bun install
 bun run dev
 ```
