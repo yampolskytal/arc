@@ -8,14 +8,18 @@ pixel-art visuals, responsive controls, and browser-based audio.**
 
 ## Preview
 
-### Arcade Collection
-![Pavel's Arcade Homepage](screenshots/arcade-home.png)
+<table>
+  <tr>
+    <td width="70%" align="center" valign="top">
+      <img src="screenshots/arcade-home.png" alt="Pavel's Arcade Homepage" width="100%">
+    </td>
+    <td width="30%" align="center" valign="top">
+      <img src="screenshots/diner-twist.png" alt="Diner Twist Gameplay" width="100%">
+      <img src="screenshots/turbo-lane.png" alt="Turbo Lane Gameplay" width="100%">
+    </td>
+  </tr>
+</table>
 
-### Rhythm Gameplay — Diner Twist
-![Diner Twist](screenshots/diner-twist.png)
-
-### Racing Gameplay — Turbo Lane
-![Turbo Lane](screenshots/turbo-lane.png)
 
 ## Overview
 
