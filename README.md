@@ -1,60 +1,145 @@
-# Pavel’s Pixel Arcade
+# 🎮 Pavel's Arcade
 
-Build a retro pixel-art digital arcade website inspired by the classic Friv game grid layout.
+**A retro-inspired web arcade featuring 15 playable mini-games,
+pixel-art visuals, responsive controls, and browser-based audio.**
 
-Visual Style:
+[**Play the arcade**](https://pavels-arcade.yampolskytal.workers.dev) ·
+[**Source code**](https://github.com/yampolskytal/arc)
 
-Crisp pixel-art arcade aesthetic (dark navy/charcoal background with subtle CRT scanline texture, bright neon/retro accent colors, pixel font like Press Start 2P or VT323 paired with a clean readable UI font).
+## Overview
 
-Top header with a glowing arcade title: PAVEL’S ARCADE and a small filter bar (All, Action, Puzzle, Racing).
+Pavel's Arcade is a collection of classic arcade and puzzle experiences
+brought together in a single browser-based application. The project
+combines nostalgic pixel-art styling with modern frontend tooling,
+responsive layouts, keyboard-driven gameplay, and lightweight audio
+effects.
 
-A Friv-style responsive grid of square, colorful game tiles with custom pixel-art SVG icons/thumbnails, subtle hover glow & scale animation, and the game title on hover/below.
+## Features
 
-Game Tiles to include:
+-   **15 mini-games** spanning arcade action, racing, rhythm, puzzles,
+    and strategy.
+-   **Retro pixel-art interface** with game-specific visuals and cover
+    artwork.
+-   **Responsive gameplay** designed for desktop and mobile screens.
+-   **Keyboard controls** with in-game instructions and touch
+    interactions where supported.
+-   **Audio feedback** using browser audio capabilities, with global
+    mute and volume preferences.
+-   **Achievements and end-game feedback**, including score displays,
+    milestones, and victory animations.
+-   **Single- and two-player experiences** in supported games.
 
-Word Guess (Wordle-style) — Puzzle
-Krillion — Puzzle
-Star Defenders (Space Invaders-style) — Action
-Retro Paddle (Pong-style) — Action
-Chomp Maze (Pac-Man-style) — Action
-Barrel Climb (Donkey Kong-style) — Action
-Brick Blaster (Breakout-style) — Action
-Coin Runner (Endless jumper / Dino-style) — Action
-Turbo Lane (Top-down car racing) — Racing
-Block Drop (Tetris-style) — Puzzle
-Pixel Mines (Minesweeper-style) — Puzzle
-2048 Neon — Puzzle
-Road Hopper (Frogger-style) — Action
-chess (with games and training) - Puzzle
-Flag/country guesser based on how the country looks like on the map and all (like worldle) - Puzzle
+## Games
 
-Architecture & Functionality:
+  Game            Genre / concept
+  --------------- -------------------------------------------
+  Diner Twist     Two-player rhythm and dance challenge
+  Word Guess      Word puzzle
+  Star Wars       Space shooter
+  Paddle          Classic paddle arcade game
+  Pac-Man         Maze chase
+  Chair Hopper    Platforming and obstacle avoidance
+  Brick Blaster   Brick-breaking arcade game with power-ups
+  Coin Runner     Collect-and-avoid platform game
+  Turbo Lane      Two-player driving and spotting challenge
+  Tetris          Falling-block puzzle
+  Pixel Mines     Minesweeper-style logic puzzle
+  2048 Neon       Number-merging puzzle
+  Road Hopper     Road-crossing arcade game
+  Chess           Strategy board game
+  Globe Guess     Geography guessing game
 
-Clicking any tile opens a dedicated full-screen game view (clean centered container with a ← Back to Arcade button, current score, high score saved in localStorage, and a Restart button).
+## Tech Stack
 
-Organize each game as its own isolated React component inside a src/games/ folder so we can build and polish them one at a time.
+  -----------------------------------------------------------------------
+  Technology                          Purpose
+  ----------------------------------- -----------------------------------
+  **React 19**                        Component-based UI
 
-for the games that can be 2 player games (like the retro puzzle) make them two player games so two ppl on one phone, one on each side
+  **TypeScript**                      Type-safe application development
 
-For this first step, build the full Friv-style hub, navigation, high score tracker, and placeholder screens inside each game view. We will implement the actual games one by one next.
+  **Vite**                            Frontend development and build
+                                      tooling
 
-This project was built with [Lovable](https://lovable.dev).
+  **TanStack Start / Router**         Application routing and framework
+                                      integration
 
-## Build with Lovable
+  **Tailwind CSS 4**                  Styling and responsive layouts
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/025ff909-904f-4a24-8448-ab5fa02b6945).
+  **Web Audio API**                   Browser-based sound effects and
+                                      audio playback
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+  **Bun**                             Package management and local
+                                      development
 
-## Development
+  **Vitest**                          Automated testing
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+  **Cloudflare Workers**              Hosting and deployment
+  -----------------------------------------------------------------------
 
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+## Getting Started
+
+### Prerequisites
+
+-   [Bun](https://bun.sh/) installed
+-   Git
+
+### Local development
+
+``` bash
+git clone https://github.com/yampolskytal/arc.git
+cd arc
+bun install
+bun run dev
 ```
+
+Open the local URL printed by the development server (typically
+`http://localhost:8080`).
+
+### Build and test
+
+``` bash
+bun run build
+bun run test
+```
+
+> Scripts and local ports are subject to the repository's current
+> configuration. Check `package.json` if your checkout differs.
+
+## Controls and Audio
+
+Each game displays its own controls and instructions. Some games support
+two players on one keyboard, while others offer a single-player
+experience. Supported mobile interactions depend on the individual game.
+
+Audio is managed in the browser and is subject to the device's
+output-volume settings. Browser restrictions may require an initial tap
+or keypress before playback starts. Use the in-app mute and volume
+settings to adjust the arcade audio independently.
+
+## Deployment
+
+The arcade is hosted on **Cloudflare Workers** and connected to the
+GitHub repository for deployment from the main branch.
+
+**Live:** https://pavels-arcade.yampolskytal.workers.dev
+
+## Project Structure
+
+This is a React/TypeScript application. Game-specific components and
+logic are organized within the source tree, with shared UI and utilities
+supporting the overall arcade experience. Refer to the repository for
+the current directory layout.
+
+## Development Notes
+
+-   Preserve existing game mechanics and keyboard mappings when changing
+    presentation.
+-   Keep game artwork and homepage cover art visually consistent.
+-   Favor lightweight animations and audio to maintain smooth gameplay.
+-   Validate changes with automated tests and a production build before
+    deployment.
+
+------------------------------------------------------------------------
+
+*Built for the browser. Inspired by the arcade.*
