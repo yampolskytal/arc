@@ -4,7 +4,7 @@
 pixel-art visuals, responsive controls, and browser-based audio.**
 
 [**Play the arcade**](https://pavels-arcade.yampolskytal.workers.dev) ·
-[**Source code**](https://github.com/yampolskytal/arc)
+[**Source code**](https://github.com/yampolskytal/arcade)
 
 ## Overview
 
@@ -87,7 +87,7 @@ effects.
 ### Local development
 
 ``` bash
-git clone https://github.com/yampolskytal/arc.git
+git clone https://github.com/yampolskytal/arcade.git
 cd arc
 bun install
 bun run dev
